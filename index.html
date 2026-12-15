@@ -497,7 +497,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 2, NEED_CODE_REV = 1;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 3, NEED_CODE_REV = 2;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -919,9 +919,9 @@
       title: 'Pendapatan', dk: 'pendapatan', key: 'id', menu: 'Pendapatan',
       fields: [
         { n: 'tanggal', l: 'Tanggal *', t: 'date', req: 1 },
-        { n: 'kode_tarif', l: 'Jenis Tarif (F.05) *', t: 'select', req: 1, opts: tarifOpts },
         { n: 'kode_jenis', l: 'Jenis Pelayanan *', t: 'select', req: 1, opts: jpJenisOpts },
         { n: 'kode_sub', l: 'Sub Jenis Keuangan *', t: 'select', req: 1, dependsOn: 'kode_jenis', opts: r => jpSubOpts(r.kode_jenis) },
+        { n: 'kode_tarif', l: 'Jenis Tarif (F.05) *', t: 'select', req: 1, opts: tarifOpts, hint: 'Terisi otomatis mengikuti sub jenis; boleh diganti.' },
         { n: 'penyimpanan', l: 'Penyimpanan *', t: 'select', req: 1, opts: simpanOpts },
         { n: 'nominal', l: 'Nominal (Rp) *', t: 'rp', req: 1 },
         { n: 'keterangan', l: 'Keterangan', full: 1 }
@@ -966,6 +966,16 @@
     }
   };
   const KEU_TABS = ['Kategori', 'JenisPendapatan', 'JenisPengeluaran', 'Tarif', 'Penyimpanan'];
+  // Rev 2: tiap sub jenis keuangan punya padanan jenis tarif (F.05); dipakai mengisi otomatis Jenis Tarif di Input Pendapatan
+  const tarifOfSub = c => { const x = by(D.jpendapatan, 'kode', c); return x && x.kode_tarif && by(D.tarif, 'kode', x.kode_tarif) ? x.kode_tarif : ''; };
+  (function () {
+    const J = DEFS.JenisPendapatan;
+    J.fields.push({ n: 'kode_tarif', l: 'Jenis Tarif (F.05) untuk sub jenis', t: 'select', full: 1, ph: '— Tidak ada —', opts: tarifOpts, hint: 'Diisi otomatis pada Input Pendapatan saat sub jenis ini dipilih (tetap bisa diganti). Kosongkan untuk jenis tingkat pertama.' });
+    J.cols.push({ l: 'Jenis Tarif', v: r => r.kode_induk === 'F.01' ? '<span class="muted">-</span>' : r.kode_tarif ? esc(lbl.tarif(r.kode_tarif)) : badge('Belum diatur', 'amber') });
+    J.csvHead.push('Jenis Tarif');
+    const c0 = J.csv; J.csv = r => c0(r).concat([r.kode_tarif ? lbl.tarif(r.kode_tarif) : '']);
+    const s0 = J.search; J.search = r => s0(r) + ' ' + (r.kode_tarif ? lbl.tarif(r.kode_tarif) : '');
+  })();
 
   /* ====================== FORM GENERIK ====================== */
   const rq = (f, rec) => typeof f.req === 'function' ? f.req(rec) : f.req;
@@ -1011,6 +1021,7 @@
       if (!dep || !sel) return;
       dep.addEventListener('change', () => { sel.innerHTML = optsHtml(f.opts(Object.assign({}, rec, { [f.dependsOn]: dep.value })), sel.value, f.ph); });
     });
+    if (tbl === 'Pendapatan') $('#f_kode_sub').addEventListener('change', e => { const t = tarifOfSub(e.target.value), el = $('#f_kode_tarif'); if (t) { el.value = t; el.dispatchEvent(new Event('change')); } });
     if (tbl === 'Pendapatan') $('#f_kode_tarif').addEventListener('change', e => { const t = by(D.tarif, 'kode', e.target.value), n = $('#f_nominal'); if (t && t.nominal !== '' && !rpNum(n.value)) n.value = fmtNum(rpNum(t.nominal)); });
     form.addEventListener('submit', e => {
       e.preventDefault();
@@ -1211,7 +1222,7 @@
     pdp: { req: ['kode_jenis', 'kode_sub', 'kode_tarif', 'penyimpanan', 'nominal'], cols: [
       { n: 'kode_jenis', h: 'Jenis Pelayanan *', t: 'sel', opts: jpJenisOpts, w: 220 },
       { n: 'kode_sub', h: 'Sub Jenis Keuangan *', t: 'sel', opts: it => jpSubOpts(it.kode_jenis), dep: 'kode_jenis', w: 230 },
-      { n: 'kode_tarif', h: 'Jenis Tarif *', t: 'sel', opts: tarifOpts, w: 190 },
+      { n: 'kode_tarif', h: 'Jenis Tarif * (otomatis)', t: 'sel', opts: tarifOpts, w: 190 },
       { n: 'penyimpanan', h: 'Penyimpanan *', t: 'sel', opts: simpanOpts, w: 130 },
       { n: 'nominal', h: 'Nominal (Rp) *', t: 'rp', w: 140 },
       { n: 'keterangan', h: 'Keterangan', t: 'txt', w: 170 }] },
@@ -1268,6 +1279,7 @@
     form.addEventListener('change', e => {
       const el = e.target, tr = el.closest('tr'); if (!tr || !el.dataset.n) return;
       if (el.dataset.n === 'kode_jenis') { const sub = tr.querySelector('[data-n="kode_sub"]'); const c = cfg.cols.find(x => x.n === 'kode_sub'); if (sub && c) sub.innerHTML = optsHtml(c.opts({ kode_jenis: el.value }), '', '— Pilih —'); }
+      if (el.dataset.n === 'kode_sub') { const tf = tr.querySelector('[data-n="kode_tarif"]'), t = tarifOfSub(el.value); if (tf && t && tf.value !== t) { tf.value = t; tf.dispatchEvent(new Event('change', { bubbles: true })); } }
       if (el.dataset.n === 'kode_tarif') { const t = by(D.tarif, 'kode', el.value), n = tr.querySelector('[data-n="nominal"]'); if (t && t.nominal !== '' && n && !rpNum(n.value)) { n.value = fmtNum(rpNum(t.nominal)); inTotals(); } }
       if (el.dataset.n === 'nota' && el.files[0] && !notaSiap()) { Swal.fire('Folder nota belum diatur', 'Admin perlu mengisi ID folder Google Drive untuk nota di menu Pengaturan.', 'warning'); el.value = ''; }
     });
