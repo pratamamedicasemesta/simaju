@@ -498,7 +498,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 5, NEED_CODE_REV = 2;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 6, NEED_CODE_REV = 2;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -1528,15 +1528,17 @@
     if (P.mode === 'thn') return [P.thn + '-01-01', P.thn + '-12-31', 'Tahun ' + P.thn];
     if (P.mode === 'rentang') return [P.dari, P.sampai, 'Periode ' + fmtId(P.dari) + ' s.d. ' + fmtId(P.sampai)];
     if (P.mode === 'semua') return ['', '', 'Semua periode'];
+    if (P.mode === 'harbln') return [P.bln + '-01', lastDay(P.bln), 'Harian dalam bulan ' + blnLabel(P.bln)];
+    if (P.mode === 'blnthn') return [P.thn + '-01-01', P.thn + '-12-31', 'Bulanan dalam tahun ' + P.thn];
     return [P.bln + '-01', lastDay(P.bln), 'Bulan ' + blnLabel(P.bln)];
   }
   const yearOpts = () => { const y = +today().slice(0, 4), o = []; for (let i = y + 1; i >= y - 6; i--) o.push({ v: String(i), l: String(i) }); return o; };
   function perHtml(P, modes) {
-    const M = { hari: 'Harian', bln: 'Bulanan', thn: 'Tahunan', rentang: 'Rentang tanggal', semua: 'Semua periode' };
+    const M = { hari: 'Harian', bln: 'Bulanan', thn: 'Tahunan', rentang: 'Rentang tanggal', semua: 'Semua periode', harbln: 'Harian dalam sebulan (ringkas)', blnthn: 'Bulanan dalam setahun (ringkas)' };
     let h = fltSel('pr_mode', 'Periode', (modes || ['hari', 'bln', 'thn', 'rentang']).map(m => ({ v: m, l: M[m] })), P.mode, null);
     if (P.mode === 'hari') h += fltDate('pr_tgl', 'Tanggal', P.tgl);
-    else if (P.mode === 'bln') h += '<div class="fg"><label for="pr_bln">Bulan</label><input type="month" id="pr_bln" class="form-control" value="' + esc(P.bln) + '"></div>';
-    else if (P.mode === 'thn') h += fltSel('pr_thn', 'Tahun', yearOpts(), P.thn, null);
+    else if (P.mode === 'bln' || P.mode === 'harbln') h += '<div class="fg"><label for="pr_bln">Bulan</label><input type="month" id="pr_bln" class="form-control" value="' + esc(P.bln) + '"></div>';
+    else if (P.mode === 'thn' || P.mode === 'blnthn') h += fltSel('pr_thn', 'Tahun', yearOpts(), P.thn, null);
     else if (P.mode === 'rentang') h += fltDate('pr_dari', 'Dari', P.dari) + fltDate('pr_sampai', 'Sampai', P.sampai);
     return h;
   }
@@ -1681,6 +1683,7 @@
     pdp: [{ v: 'jenis', l: 'Per jenis pelayanan & sub jenis keuangan' }, { v: 'tarif', l: 'Per jenis tarif (F.05)' }, { v: 'simpan', l: 'Per penyimpanan' }, { v: 'hari', l: 'Per tanggal' }, { v: 'rinci', l: 'Rincian transaksi' }],
     pgl: [{ v: 'jenis', l: 'Per jenis & sub jenis pengeluaran' }, { v: 'supplier', l: 'Per supplier' }, { v: 'simpan', l: 'Per sumber dana' }, { v: 'hari', l: 'Per tanggal' }, { v: 'rinci', l: 'Rincian transaksi' }]
   };
+  const lpRingkas = S => S.per.mode === 'harbln' || S.per.mode === 'blnthn';
   function lapModel(k) {
     const S = lpState(k), [a, b, perTxt] = perRange(S.per), ty = TY[k];
     const dk = DEFS[ty.t].dk, list = k === 'pdp' ? D.jpendapatan : D.jpengeluaran, root = ty.kode;
@@ -1688,6 +1691,18 @@
     const T = sumN(rows), N = rows.length;
     const H = (h, n) => ({ h: h, n: !!n });
     const out = { perTxt: perTxt, grpTxt: (LP_GRP[k].find(g => g.v === S.grp) || {}).l, rows: [] };
+    if (lpRingkas(S)) {   // Rev 6: ringkasan nominal saja, satu baris per tanggal / per bulan (termasuk yang kosong)
+      const harian = S.per.mode === 'harbln', o = {};
+      rows.forEach(r => { const kk = harian ? r.tanggal : r.tanggal.slice(0, 7); o[kk] = (o[kk] || 0) + rpNum(r.nominal); });
+      const keys = [];
+      if (harian) { for (let d = a; d <= b; d = addDays(d, 1)) keys.push(d); } else for (let m = 1; m <= 12; m++) keys.push(S.per.thn + '-' + pad(m));
+      const HR = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      out.grpTxt = harian ? 'Ringkasan per tanggal' : 'Ringkasan per bulan';
+      out.head = [{ h: 'No', c: 1 }, H(harian ? 'Tanggal' : 'Bulan'), H('Nominal (Rp)', 1)];
+      keys.forEach((c, i) => out.rows.push({ c: [String(i + 1), harian ? HR[new Date(c + 'T00:00:00').getDay()] + ', ' + fmtId(c) : blnLabel(c), o[c] || 0] }));
+      out.rows.push({ cls: 'tot', c: ['', 'TOTAL ' + ty.judul.toUpperCase(), T] });
+      return out;
+    }
     const tot = label => ({ cls: 'tot', c: ['', '', 'TOTAL ' + label, N, T, T ? '100%' : '-'] });
     if (S.grp === 'jenis') {
       out.head = [H('No'), H('Kode'), H('Uraian'), H('Transaksi', 1), H('Nominal (Rp)', 1), H('%', 1)];
@@ -1726,9 +1741,9 @@
     const S = lpState(k), ty = TY[k];
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>📑 Laporan ' + esc(ty.judul) + '</h4><div class="btn-row">' +
       (menuOk(ty.t, 'C') ? '<button class="btn btn-outline btn-sm" data-act="lp-csv" data-k="' + k + '">⬇️ CSV</button><button class="btn btn-primary btn-sm" data-act="lp-print" data-k="' + k + '">🖨️ Cetak</button>' : '') +
-      '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per) + fltSel('lp_grp', 'Kelompokkan', LP_GRP[k], S.grp, null) + '</div><div id="lapBody"></div></div></div>';
+      '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per, k === 'pdp' ? ['hari', 'bln', 'thn', 'rentang', 'harbln', 'blnthn'] : null) + (lpRingkas(S) ? '' : fltSel('lp_grp', 'Kelompokkan', LP_GRP[k], S.grp, null)) + '</div><div id="lapBody"></div></div></div>';
     wirePer(S.per, () => renderLap(k), () => renderLapBody(k));
-    $('#lp_grp').addEventListener('change', e => { S.grp = e.target.value; renderLapBody(k); });
+    if ($('#lp_grp')) $('#lp_grp').addEventListener('change', e => { S.grp = e.target.value; renderLapBody(k); });
     ensureRange(perRange(S.per)[0]).then(() => renderLapBody(k), showErr);
     renderLapBody(k);
   }
