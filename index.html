@@ -404,6 +404,7 @@
     .cc-info td:nth-child(odd){color:var(--muted);width:110px}
     .tab-row{flex-wrap:wrap}
     .auto-val{display:flex;align-items:center;min-height:36px;padding:6px 10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:13px;color:#334155}
+    .lk-tbl .lk-jen td{font-weight:700;background:#fff7f8}
     .chk{display:inline-flex;align-items:center;gap:6px;font-weight:400;cursor:pointer}
     .swal2-container{z-index:6000!important}
     #printArea td.n,#printArea th.n{text-align:right;white-space:nowrap}
@@ -498,7 +499,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 6, NEED_CODE_REV = 2;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 7, NEED_CODE_REV = 2;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -1670,9 +1671,9 @@
   const cellTxt = v => typeof v === 'number' ? fmtNum(v) : (v == null ? '' : String(v));
   function lapTable(m, print) {
     if (print) return '<table class="pr-rf"><thead><tr>' + m.head.map(h => '<th' + (h.n ? ' class="n"' : h.c ? ' class="c"' : '') + '>' + esc(h.h) + '</th>').join('') + '</tr></thead><tbody>' +
-      (m.rows.length ? m.rows.map(r => '<tr' + (r.cls === 'sec' ? ' class="pr-grp"' : r.cls === 'tot' ? ' class="pr-grand"' : '') + '>' + r.c.map((v, i) => '<td' + (m.head[i] && m.head[i].n ? ' class="n"' : m.head[i] && m.head[i].c ? ' class="c"' : '') + (r.span && i === r.c.length - 1 ? ' colspan="' + r.span + '"' : '') + '>' + esc(cellTxt(v)) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + m.head.length + '" style="text-align:center">Tidak ada data.</td></tr>') + '</tbody></table>';
+      (m.rows.length ? m.rows.map(r => '<tr' + (r.cls === 'sec' || r.cls === 'jen' ? ' class="pr-grp"' : r.cls === 'tot' ? ' class="pr-grand"' : '') + '>' + r.c.map((v, i) => '<td' + (m.head[i] && m.head[i].n ? ' class="n"' : m.head[i] && m.head[i].c ? ' class="c"' : '') + (r.span && i === r.c.length - 1 ? ' colspan="' + r.span + '"' : '') + '>' + esc(cellTxt(v)) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + m.head.length + '" style="text-align:center">Tidak ada data.</td></tr>') + '</tbody></table>';
     return '<div class="table-responsive"><table class="t tidy lk-tbl"><thead><tr>' + m.head.map(h => '<th' + (h.n ? ' class="num"' : '') + '>' + esc(h.h) + '</th>').join('') + '</tr></thead><tbody>' +
-      (m.rows.length ? m.rows.map(r => '<tr class="' + (r.cls === 'sec' ? 'lk-sec' : r.cls === 'tot' ? 'lk-tot' : r.cls === 'sub' ? 'lk-sub' : '') + '">' + r.c.map((v, i) => '<td' + (m.head[i] && m.head[i].n ? ' class="num' + (typeof v === 'number' && v < 0 ? ' neg' : '') + '"' : '') + (r.span && i === r.c.length - 1 ? ' colspan="' + r.span + '"' : '') + '>' + esc(cellTxt(v)) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + m.head.length + '" class="empty">Tidak ada data pada periode ini.</td></tr>') + '</tbody></table></div>';
+      (m.rows.length ? m.rows.map(r => '<tr class="' + (r.cls === 'sec' ? 'lk-sec' : r.cls === 'tot' ? 'lk-tot' : r.cls === 'sub' ? 'lk-sub' : r.cls === 'jen' ? 'lk-jen' : '') + '">' + r.c.map((v, i) => '<td' + (m.head[i] && m.head[i].n ? ' class="num' + (typeof v === 'number' && v < 0 ? ' neg' : '') + '"' : '') + (r.span && i === r.c.length - 1 ? ' colspan="' + r.span + '"' : '') + '>' + esc(cellTxt(v)) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + m.head.length + '" class="empty">Tidak ada data pada periode ini.</td></tr>') + '</tbody></table></div>';
   }
   const lapCsvRows = m => m.rows.map(r => r.c.map(v => v == null ? '' : v));
 
@@ -1708,13 +1709,14 @@
       out.head = [H('No'), H('Kode'), H('Uraian'), H('Transaksi', 1), H('Nominal (Rp)', 1), H('%', 1)];
       const bj = {}, bs = {};
       rows.forEach(r => { const j = bj[r.kode_jenis] || (bj[r.kode_jenis] = { n: 0, t: 0 }); j.n++; j.t += rpNum(r.nominal); const s = bs[r.kode_sub] || (bs[r.kode_sub] = { n: 0, t: 0 }); s.n++; s.t += rpNum(r.nominal); });
-      const jenis = jenisList(list, root).filter(j => bj[j.kode]);
+      const jenis = jenisList(list, root).filter(j => S.nol || bj[j.kode]);
       Object.keys(bj).filter(c => !jenis.some(j => j.kode === c)).forEach(c => jenis.push({ kode: c, nama: c }));
       jenis.forEach((j, i) => {
-        out.rows.push({ cls: 'sec', c: [letter(i), j.kode, j.nama, bj[j.kode].n, bj[j.kode].t, pct(bj[j.kode].t, T)] });
-        subList(list, j.kode).filter(s => bs[s.kode]).forEach((s, x) => out.rows.push({ cls: 'sub', c: [String(x + 1), s.kode, s.nama, bs[s.kode].n, bs[s.kode].t, pct(bs[s.kode].t, T)] }));
+        const J = bj[j.kode] || { n: 0, t: 0 };
+        out.rows.push({ cls: 'sec', c: [letter(i), j.kode, j.nama, J.n, J.t, pct(J.t, T)] });
+        subList(list, j.kode).filter(s => S.nol || bs[s.kode]).forEach((s, x) => { const B = bs[s.kode] || { n: 0, t: 0 }; out.rows.push({ cls: 'sub', c: [String(x + 1), s.kode, s.nama, B.n, B.t, pct(B.t, T)] }); });
       });
-      if (N) out.rows.push(tot(ty.judul.toUpperCase()));
+      if (N || S.nol) out.rows.push(tot(ty.judul.toUpperCase()));
     } else if (S.grp === 'rinci') {
       out.head = k === 'pdp' ? [H('No'), H('Tanggal'), H('No. Transaksi'), H('Sub Jenis Keuangan'), H('Jenis Tarif'), H('Penyimpanan'), H('Nominal (Rp)', 1)]
         : [H('No'), H('Tanggal'), H('No. Transaksi'), H('Keterangan'), H('Sub Jenis'), H('Supplier'), H('No. Nota'), H('Nominal (Rp)', 1)];
@@ -1731,18 +1733,25 @@
       }[S.grp];
       out.head = [H('No'), H(S.grp === 'hari' ? 'Hari' : 'Kode'), H(G.h), H('Transaksi', 1), H('Nominal (Rp)', 1), H('%', 1)];
       const o = {};
+      if (S.nol) {   // Rev 7: tampilkan semua termasuk yang 0
+        const all = S.grp === 'tarif' ? D.tarif.map(x => x.kode) : S.grp === 'simpan' ? D.penyimpanan.map(x => x.kode) : [];
+        if (S.grp === 'hari' && a && b && b >= a) for (let d = a, g = 0; d <= b && g < 400; d = addDays(d, 1), g++) all.push(d);
+        all.forEach(kk => { o[kk] = { n: 0, t: 0 }; });
+      }
       rows.forEach(r => { const kk = G.key(r); const x = o[kk] || (o[kk] = { n: 0, t: 0 }); x.n++; x.t += rpNum(r.nominal); });
-      Object.keys(o).sort(G.sort || ((x, y) => o[y].t - o[x].t)).forEach((c, i) => out.rows.push({ c: [String(i + 1), S.grp === 'hari' ? ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(c + 'T00:00:00').getDay()] : G.kode(c), G.nama(c), o[c].n, o[c].t, pct(o[c].t, T)] }));
-      if (N) out.rows.push(tot(ty.judul.toUpperCase()));
+      Object.keys(o).sort(G.sort || (S.nol ? natCmp : (x, y) => o[y].t - o[x].t)).forEach((c, i) => out.rows.push({ c: [String(i + 1), S.grp === 'hari' ? ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(c + 'T00:00:00').getDay()] : G.kode(c), G.nama(c), o[c].n, o[c].t, pct(o[c].t, T)] }));
+      if (N || S.nol) out.rows.push(tot(ty.judul.toUpperCase()));
     }
+    if (S.nol && S.grp !== 'rinci') out.grpTxt += ' (termasuk yang 0)';
     return out;
   }
   function renderLap(k) {
     const S = lpState(k), ty = TY[k];
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>📑 Laporan ' + esc(ty.judul) + '</h4><div class="btn-row">' +
       (menuOk(ty.t, 'C') ? '<button class="btn btn-outline btn-sm" data-act="lp-csv" data-k="' + k + '">⬇️ CSV</button><button class="btn btn-primary btn-sm" data-act="lp-print" data-k="' + k + '">🖨️ Cetak</button>' : '') +
-      '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per, k === 'pdp' ? ['hari', 'bln', 'thn', 'rentang', 'harbln', 'blnthn'] : null) + (lpRingkas(S) ? '' : fltSel('lp_grp', 'Kelompokkan', LP_GRP[k], S.grp, null)) + '</div><div id="lapBody"></div></div></div>';
+      '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per, k === 'pdp' ? ['hari', 'bln', 'thn', 'rentang', 'harbln', 'blnthn'] : null) + (lpRingkas(S) ? '' : fltSel('lp_grp', 'Kelompokkan', LP_GRP[k], S.grp, null) + '<div class="fg"><label>Tambahan</label><label class="chk" style="min-height:36px"><input type="checkbox" id="lp_nol"' + (S.nol ? ' checked' : '') + '> Tampilkan semua termasuk yang 0</label></div>') + '</div><div id="lapBody"></div></div></div>';
     wirePer(S.per, () => renderLap(k), () => renderLapBody(k));
+    if ($('#lp_nol')) $('#lp_nol').addEventListener('change', e => { S.nol = e.target.checked; renderLapBody(k); });
     if ($('#lp_grp')) $('#lp_grp').addEventListener('change', e => { S.grp = e.target.value; renderLapBody(k); });
     ensureRange(perRange(S.per)[0]).then(() => renderLapBody(k), showErr);
     renderLapBody(k);
@@ -1842,11 +1851,16 @@
   function lrModel(ym) {
     const x = lrCalc(ym + '-01', lastDay(ym));
     const m = { head: [{ h: 'No' }, { h: 'Kode' }, { h: 'Uraian' }, { h: 'Nominal (Rp)', n: 1 }], rows: [], x: x };
+    // Rev 7: langsung kode lengkap (jenis + sub jenis) di bawah F.01 dan F.02; yang tanpa transaksi tetap tampil bernilai 0
     const part = (rows, list, root) => {
-      const o = {}; rows.forEach(r => { o[r.kode_jenis] = (o[r.kode_jenis] || 0) + rpNum(r.nominal); });
-      const ks = jenisList(list, root).map(j => j.kode).filter(c => o[c]).concat(Object.keys(o).filter(c => !list.some(j => j.kode === c)));
-      ks.forEach((c, i) => m.rows.push({ cls: 'sub', c: [String(i + 1), c, (by(list, 'kode', c) || { nama: c }).nama, o[c]] }));
-      if (!ks.length) m.rows.push({ cls: 'sub', c: ['', '', 'Tidak ada data', 0] });
+      const o = {}; rows.forEach(r => { [r.kode_jenis, r.kode_sub].forEach(c => { if (c) o[c] = (o[c] || 0) + rpNum(r.nominal); }); });
+      const jen = jenisList(list, root);
+      jen.forEach((j, i) => {
+        m.rows.push({ cls: 'jen', c: [String(i + 1), j.kode, j.nama, o[j.kode] || 0] });
+        subList(list, j.kode).forEach((s, x) => m.rows.push({ cls: 'sub', c: [(i + 1) + '.' + (x + 1), s.kode, s.nama, o[s.kode] || 0] }));
+      });
+      Object.keys(o).filter(c => !by(list, 'kode', c)).forEach(c => m.rows.push({ cls: 'sub', c: ['', c, c + ' (kode tidak ada di master)', o[c]] }));
+      if (!jen.length) m.rows.push({ cls: 'sub', c: ['', '', 'Belum ada kode di master', 0] });
     };
     m.rows.push({ cls: 'sec', c: ['A', 'F.01', 'PENDAPATAN', ''] }); part(x.pd, D.jpendapatan, 'F.01'); m.rows.push({ c: ['', '', 'Jumlah Pendapatan', x.A] });
     m.rows.push({ cls: 'sec', c: ['B', 'F.02', 'PENGELUARAN', ''] }); part(x.pg, D.jpengeluaran, 'F.02'); m.rows.push({ c: ['', '', 'Jumlah Pengeluaran', x.B] });
