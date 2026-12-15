@@ -497,7 +497,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 1, NEED_CODE_REV = 1;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 2, NEED_CODE_REV = 1;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -992,8 +992,8 @@
       '<div class="form-actions"><button type="button" class="btn btn-outline" data-act="close-modal">Batal</button><button type="submit" class="btn btn-primary">💾 Simpan</button></div></form>';
   }
   const autoHutangNote = () => D.settings.auto_hutang === 'Ya'
-    ? '🔗 <b>Supplier Hutang otomatis dicatat</b> sebagai data F.03 Hutang (setelan di Pengaturan).'
-    : 'ℹ️ Supplier Hutang <b>tidak otomatis</b> dicatat sebagai F.03 Hutang. Catat lewat Input Hutang, atau minta Admin menyalakan setelan otomatis di Pengaturan.';
+    ? '🔗 <b>Supplier Hutang otomatis dicatat</b> sebagai data Hutang (setelan di Pengaturan).'
+    : 'ℹ️ Supplier Hutang <b>tidak otomatis</b> dicatat sebagai data Hutang. Catat lewat Input Hutang, atau minta Admin menyalakan setelan otomatis di Pengaturan.';
   function wireRp(root) {
     root.addEventListener('input', e => {
       const el = e.target;
@@ -1073,7 +1073,7 @@
     let h = sec('Ringkasan') + item('dashboard', ICON.dashboard, 'Dashboard'), any = false;
     const grp = (title, list) => { if (list.length) { h += sec(title) + list.join(''); any = true; } };
     const ks = Object.keys(TY);
-    grp('Input', ks.filter(k => routeAllowed('in:' + k)).map(k => item('in:' + k, TY[k].ico, TY[k].kode + ' ' + TY[k].judul)));
+    grp('Input', ks.filter(k => routeAllowed('in:' + k)).map(k => item('in:' + k, TY[k].ico, TY[k].judul)));
     grp('Database', ks.filter(k => routeAllowed('db:' + k)).map(k => item('db:' + k, ICON.db, TY[k].judul)));
     grp('Laporan', ks.filter(k => routeAllowed('lp:' + k)).map(k => item('lp:' + k, ICON.lap, TY[k].judul))
       .concat(routeAllowed('lp:lr') ? [item('lp:lr', ICON.lr, 'Laba Rugi')] : [])
@@ -1109,7 +1109,7 @@
   function routeInfo(r) {
     const k = r.slice(3), ty = TY[k];
     if (r === 'dashboard') return ['Dashboard', 'Ringkasan keuangan klinik dan apotek'];
-    if (r.indexOf('in:') === 0) return ['Input ' + ty.kode + ' ' + ty.judul, 'Catat ' + ty.judul.toLowerCase() + ' per tanggal; tambah baris sesuai kebutuhan'];
+    if (r.indexOf('in:') === 0) return ['Input ' + ty.judul, 'Catat ' + ty.judul.toLowerCase() + ' per tanggal; tambah baris sesuai kebutuhan'];
     if (r.indexOf('db:') === 0) return ['Database ' + ty.judul, 'Seluruh data ' + ty.judul.toLowerCase() + (k === 'htg' || k === 'ptg' ? ' beserta status dan cicilan' : '')];
     if (r === 'lp:lr') return ['Laporan Laba Rugi', 'Bulanan: pendapatan, pengeluaran, hutang dan piutang'];
     if (r === 'lp:an') return ['Analisis Keuntungan', 'Tren laba per bulan, margin, dan komposisi pendapatan / pengeluaran'];
@@ -1256,7 +1256,7 @@
     const rows = dr ? dr.rows.map(r => { const o = Object.assign({}, r); if (o.kode_sub && !o.kode_jenis) o.kode_jenis = (by(D[k === 'pdp' ? 'jpendapatan' : 'jpengeluaran'], 'kode', o.kode_sub) || {}).kode_induk || ''; return o; }) : [{}];
     const tgl = dr ? dr.head.tanggal : (state.inTgl || today());
     $('#view').innerHTML =
-      '<div class="panel"><div class="panel-head"><h4>' + ty.ico + ' Input ' + ty.kode + ' ' + esc(ty.judul) + '</h4><div class="btn-row">' + (routeAllowed('db:' + k) ? '<button class="btn btn-outline btn-sm" data-go="db:' + k + '">🗃️ Database ' + esc(ty.judul) + '</button>' : '') + '</div></div><div class="panel-body">' +
+      '<div class="panel"><div class="panel-head"><h4>' + ty.ico + ' Input ' + esc(ty.judul) + '</h4><div class="btn-row">' + (routeAllowed('db:' + k) ? '<button class="btn btn-outline btn-sm" data-go="db:' + k + '">🗃️ Database ' + esc(ty.judul) + '</button>' : '') + '</div></div><div class="panel-body">' +
       '<form id="frmIn" novalidate><div class="rh-top"><div class="fg"><label for="inTgl">Tanggal *</label><input type="date" id="inTgl" class="form-control" value="' + esc(tgl) + '" max="' + today() + '"></div>' +
       '<div class="muted" style="font-size:12.5px;max-width:560px">' + (k === 'pdp' ? 'Nominal diisi manual. Bila jenis tarif punya nominal bawaan, kolom nominal terisi otomatis dan tetap bisa diubah.' : k === 'pgl' ? autoHutangNote() + (notaSiap() ? '' : '<br>⚠️ Folder nota belum diatur: upload nota belum bisa dipakai sampai Admin mengisinya di Pengaturan.') : k === 'htg' ? 'Status awal Belum Lunas. Pembayaran bertahap dicatat lewat tombol 💳 Cicilan di Database Hutang.' : 'Status awal Belum Lunas. Penerimaan bertahap dicatat lewat tombol 💳 Cicilan di Database Piutang.') + '</div></div>' +
       '<div class="table-responsive"><table class="t tidy in-tbl"><thead><tr><th class="num">No</th>' + cfg.cols.map(c => '<th>' + esc(c.h) + '</th>').join('') + '<th></th></tr></thead><tbody id="inBody">' + rows.map((r, i) => inRowHtml(k, r, i)).join('') + '</tbody></table></div>' +
@@ -2181,8 +2181,8 @@
       '<div class="fg full"><strong>Penandatangan 2 (blok kanan, bersama kota &amp; tanggal)</strong></div>' + inp('ttd2_nama', 'Nama') + inp('ttd2_jabatan', 'Jabatan', false, 'mis. Bagian Keuangan') + inp('ttd2_nip', 'NIK Karyawan', true) +
       '<div class="fg full"><h5 style="margin:10px 0 0">📎 Folder nota (Google Drive)</h5><small>Tempel alamat folder Google Drive (atau ID-nya) tempat file nota pengeluaran disimpan. Akun pemilik Apps Script harus punya akses ke folder itu. ' + (folder ? 'Folder saat ini: <a href="https://drive.google.com/drive/folders/' + esc(folder) + '" target="_blank" rel="noopener">buka folder</a>.' : '<b>Belum diisi: upload nota belum bisa dipakai.</b>') + '</small></div>' +
       inp('folder_nota', 'Alamat atau ID folder nota', true, 'https://drive.google.com/drive/folders/…') +
-      '<div class="fg full"><h5 style="margin:10px 0 0">🔗 Hutang otomatis</h5><small>Bila <b>Ya</b>, setiap pengeluaran yang mengisi <b>Supplier Hutang</b> otomatis dicatat juga sebagai data F.03 Hutang (nominal, jenis, dan supplier yang sama). Pengeluaran yang sudah ada tidak ikut diubah.</small></div>' +
-      '<div class="fg"><label for="st_auto_hutang">Catat Supplier Hutang ke F.03 Hutang</label><select id="st_auto_hutang" class="form-control">' + optsHtml([{ v: '', l: 'Tidak (dicatat manual lewat Input Hutang)' }, { v: 'Ya', l: 'Ya, otomatis' }], s.auto_hutang === 'Ya' ? 'Ya' : '', null) + '</select></div><div class="fg"></div>' +
+      '<div class="fg full"><h5 style="margin:10px 0 0">🔗 Hutang otomatis</h5><small>Bila <b>Ya</b>, setiap pengeluaran yang mengisi <b>Supplier Hutang</b> otomatis dicatat juga sebagai data Hutang (nominal, jenis, dan supplier yang sama). Pengeluaran yang sudah ada tidak ikut diubah.</small></div>' +
+      '<div class="fg"><label for="st_auto_hutang">Catat Supplier Hutang ke data Hutang</label><select id="st_auto_hutang" class="form-control">' + optsHtml([{ v: '', l: 'Tidak (dicatat manual lewat Input Hutang)' }, { v: 'Ya', l: 'Ya, otomatis' }], s.auto_hutang === 'Ya' ? 'Ya' : '', null) + '</select></div><div class="fg"></div>' +
       '<div class="fg full"><h5 style="margin:10px 0 0">🔒 Tutup periode</h5><small>Data sampai tanggal ini terkunci: hanya Admin yang dapat menambah, mengubah, atau menghapusnya. Kosongkan bila tidak ada periode yang ditutup.</small></div>' +
       inp('tutup_sampai', 'Tutup sampai tanggal', false, '', 'date') +
       '</div><div class="form-actions"><button type="submit" class="btn btn-primary">💾 Simpan Pengaturan</button></div></form></div></div>';
