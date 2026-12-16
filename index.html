@@ -403,6 +403,7 @@
     .cc-info td{padding:6px 8px}
     .cc-info td:nth-child(odd){color:var(--muted);width:110px}
     .tab-row{flex-wrap:wrap}
+    .auto-in[readonly]{background:#f8fafc;color:#334155;border-style:dashed}
     .auto-val{display:flex;align-items:center;min-height:36px;padding:6px 10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:13px;color:#334155}
     .lk-tbl .lk-jen td{font-weight:700;background:#fff7f8}
     .lk-tbl.mtx th,.lk-tbl.mtx td{padding:7px 6px;font-size:12px;white-space:nowrap}
@@ -506,7 +507,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 9, NEED_CODE_REV = 3;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 10, NEED_CODE_REV = 3;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -946,8 +947,8 @@
         { n: 'kode_sub', l: 'Sub Jenis Pengeluaran *', t: 'select', req: 1, dependsOn: 'kode_jenis', opts: r => jkSubOpts(r.kode_jenis) },
         { n: 'supplier', l: 'Supplier', t: 'pihak' },
         { n: 'supplier_hutang', l: 'Supplier Hutang (bayar hutang)', t: 'pihak', hint: 'Isi bila pengeluaran ini membayar hutang ke supplier.' },
-        { n: 'id_hutang', l: 'Hutang yang dibayar', t: 'select', dependsOn: 'supplier_hutang', ph: '— Pilih, atau cocokkan lewat No. Nota —', opts: r => hutangOpts(r.supplier_hutang, r.id) },
-        { n: 'no_nota', l: 'No. Nota' },
+        { n: 'id_hutang', l: 'Hutang yang dibayar', t: 'select', dependsOn: 'supplier_hutang', ph: '— Pilih hutang —', opts: r => hutangOpts(r.supplier_hutang, r.id) },
+        { n: 'no_nota', l: 'No. Nota', hint: 'Bila Supplier Hutang diisi, terisi otomatis dari nota hutang yang dibayar.' },
         { n: 'penyimpanan', l: 'Sumber Dana', t: 'select', opts: simpanOpts, ph: '— Tidak diisi —' },
         { n: 'nota', l: 'Upload Nota (JPG/PNG/PDF)', t: 'file', full: 1 }
       ]
@@ -1014,7 +1015,7 @@
       (tbl === 'Hutang' && rec.id_pengeluaran ? '<div class="note-box" style="margin-top:12px">Hutang ini dibuat otomatis dari pengeluaran <b>' + esc(rec.id_pengeluaran) + '</b>. Perubahan pada pengeluaran itu ikut menyesuaikan hutang ini.</div>' : '') +
       '<div class="form-actions"><button type="button" class="btn btn-outline" data-act="close-modal">Batal</button><button type="submit" class="btn btn-primary">💾 Simpan</button></div></form>';
   }
-  const autoHutangNote = () => '💳 Isi <b>Supplier Hutang</b> bila pengeluaran ini <b>membayar hutang</b>, lalu pilih hutang (nota) yang dibayar. Bila <b>No. Nota</b> diisi sama dengan nota hutangnya, hutang itu terpilih otomatis. Sisa hutang dan status Lunas menyesuaikan.';
+  const autoHutangNote = () => '💳 Isi <b>Supplier Hutang</b> bila pengeluaran ini <b>membayar hutang</b>, lalu pilih hutang (nota) yang dibayar: <b>No. Nota</b> terisi otomatis dari hutang itu. Tanpa Supplier Hutang, No. Nota diisi manual. Sisa hutang dan status Lunas menyesuaikan.';
   // Rev 9: pilihan hutang yang dibayar oleh pengeluaran (Belum Lunas, milik supplier hutang terpilih)
   const bayarPgl = pid => pid ? D.cicilan.filter(c => c.id_pengeluaran === pid).reduce((t, c) => t + rpNum(c.nominal), 0) : 0;
   function hutangOpts(sup, pid) {
@@ -1024,11 +1025,13 @@
       .map(h => ({ v: h.id, l: (h.no_nota ? 'Nota ' + h.no_nota : h.id) + ' · ' + fmtShort(h.tanggal) + ' · sisa ' + rp(sisaOf(h) + (h.id === own ? bayarPgl(pid) : 0)) }));
   }
   // cari hutang Belum Lunas dengan No. Nota sama (sup kosong = semua supplier, harus tunggal)
-  function hutangByNota(nota, sup) {
-    const n = String(nota || '').trim().toLowerCase();
-    if (!n) return null;
-    const c = D.hutang.filter(h => String(h.no_nota || '').trim().toLowerCase() === n && sisaOf(h) > 0 && (!sup || h.supplier === sup));
-    return c.length === 1 ? c[0] : null;
+  // Rev 10: Supplier Hutang terisi -> No. Nota otomatis dari hutang yang dipilih (tidak diketik); kosong -> No. Nota diisi manual
+  function notaIkutHutang(sup, hs, nota, supBaru) {
+    if (!sup || !hs || !nota) return;
+    if (!sup.value) { if (nota.readOnly) nota.value = ''; nota.readOnly = false; nota.placeholder = ''; nota.classList.remove('auto-in'); return; }
+    if (supBaru && !hs.value) { const op = [...hs.options].filter(o => o.value); if (op.length === 1) hs.value = op[0].value; }
+    const h = hs.value ? by(D.hutang, 'id', hs.value) : null;
+    nota.readOnly = true; nota.classList.add('auto-in'); nota.value = h ? (h.no_nota || '') : ''; nota.placeholder = h ? '(hutang tanpa nota)' : 'otomatis dari hutang';
   }
   function wireRp(root) {
     root.addEventListener('input', e => {
@@ -1049,11 +1052,9 @@
     });
     if (tbl === 'Pengeluaran') {
       const nota = $('#f_no_nota'), sup = $('#f_supplier_hutang'), hs = $('#f_id_hutang');
-      nota.addEventListener('change', () => {
-        const h = hutangByNota(nota.value, sup.value); if (!h) return;
-        if (!sup.value) { sup.value = h.supplier; sup.dispatchEvent(new Event('change')); }
-        hs.value = h.id;
-      });
+      sup.addEventListener('change', () => { notaIkutHutang(sup, hs, nota, true); });
+      hs.addEventListener('change', () => { notaIkutHutang(sup, hs, nota); });
+      notaIkutHutang(sup, hs, nota);
     }
     if (tbl === 'Pendapatan') {
       const syncTarif = () => { const sv = $('#f_kode_sub').value, t = tarifOfSub(sv), el = $('#f_kode_tarif'); el.value = t; $('#f_kode_tarif_lbl').innerHTML = tarifLbl(sv, t); if (t) el.dispatchEvent(new Event('change')); };
@@ -1083,7 +1084,7 @@
         if (tbl === 'Pengeluaran') {
           if (file && !notaSiap()) { Swal.fire('Folder nota belum diatur', 'Admin perlu mengisi ID folder Google Drive untuk nota di menu Pengaturan.', 'warning'); return; }
           if (!file && $('#f_nota_del') && $('#f_nota_del').checked) { out.nota_id = ''; out.nota_url = ''; }
-          if (out.supplier_hutang && !out.id_hutang && !out.no_nota) { Swal.fire('Hutang belum dipilih', 'Supplier Hutang diisi: pilih hutang (nota) yang dibayar, atau isi No. Nota yang sama dengan nota hutangnya.', 'warning'); return; }
+          if (out.supplier_hutang && !out.id_hutang) { Swal.fire('Hutang belum dipilih', 'Supplier Hutang diisi: pilih hutang (nota) yang dibayar.', 'warning'); return; }
           if (!out.supplier_hutang) out.id_hutang = '';
         }
       }
@@ -1273,7 +1274,7 @@
       { n: 'supplier', h: 'Supplier', t: 'pihak', w: 180 },
       { n: 'supplier_hutang', h: 'Supplier Hutang (bayar)', t: 'pihak', w: 180 },
       { n: 'no_nota', h: 'No. Nota', t: 'txt', w: 110 },
-      { n: 'id_hutang', h: 'Hutang yang dibayar', t: 'sel', opts: it => hutangOpts(it.supplier_hutang), ph: '— Pilih / via No. Nota —', w: 210 },
+      { n: 'id_hutang', h: 'Hutang yang dibayar', t: 'sel', opts: it => hutangOpts(it.supplier_hutang), ph: '— Pilih hutang —', w: 210 },
       { n: 'nota', h: 'Upload Nota', t: 'file', w: 190 },
       { n: 'penyimpanan', h: 'Sumber Dana', t: 'sel', opts: simpanOpts, ph: '—', w: 120 }] },
     htg: { req: ['keterangan', 'nominal', 'kode_jenis', 'kode_sub', 'supplier'], cols: [
@@ -1322,8 +1323,8 @@
       const el = e.target, tr = el.closest('tr'); if (!tr || !el.dataset.n) return;
       if (el.dataset.n === 'kode_jenis') { const sub = tr.querySelector('[data-n="kode_sub"]'); const c = cfg.cols.find(x => x.n === 'kode_sub'); if (sub && c) sub.innerHTML = optsHtml(c.opts({ kode_jenis: el.value }), '', '— Pilih —'); }
       if (el.dataset.n === 'kode_sub' || el.dataset.n === 'kode_jenis') { const tf = tr.querySelector('[data-n="kode_tarif"]'); if (tf) { const sv = (tr.querySelector('[data-n="kode_sub"]') || {}).value || '', t = tarifOfSub(sv); tf.value = t; tf.nextElementSibling.innerHTML = tarifLbl(sv, t); if (t) tf.dispatchEvent(new Event('change', { bubbles: true })); } }
-      if (el.dataset.n === 'supplier_hutang') { const hs = tr.querySelector('[data-n="id_hutang"]'); if (hs) { const h = hutangByNota((tr.querySelector('[data-n="no_nota"]') || {}).value, el.value); hs.innerHTML = optsHtml(hutangOpts(el.value), h ? h.id : '', '— Pilih / via No. Nota —'); } }
-      if (el.dataset.n === 'no_nota') { const sp = tr.querySelector('[data-n="supplier_hutang"]'), hs = tr.querySelector('[data-n="id_hutang"]'), h = hutangByNota(el.value, sp && sp.value); if (h && sp && hs) { if (!sp.value) sp.value = h.supplier; hs.innerHTML = optsHtml(hutangOpts(h.supplier), h.id, '— Pilih / via No. Nota —'); } }
+      if (el.dataset.n === 'supplier_hutang') { const hs = tr.querySelector('[data-n="id_hutang"]'); if (hs) { hs.innerHTML = optsHtml(hutangOpts(el.value), '', '— Pilih hutang —'); notaIkutHutang(el, hs, tr.querySelector('[data-n="no_nota"]'), true); } }
+      if (el.dataset.n === 'id_hutang') notaIkutHutang(tr.querySelector('[data-n="supplier_hutang"]'), el, tr.querySelector('[data-n="no_nota"]'));
       if (el.dataset.n === 'kode_tarif') { const t = by(D.tarif, 'kode', el.value), n = tr.querySelector('[data-n="nominal"]'); if (t && t.nominal !== '' && n && !rpNum(n.value)) { n.value = fmtNum(rpNum(t.nominal)); inTotals(); } }
       if (el.dataset.n === 'nota' && el.files[0] && !notaSiap()) { Swal.fire('Folder nota belum diatur', 'Admin perlu mengisi ID folder Google Drive untuk nota di menu Pengaturan.', 'warning'); el.value = ''; }
     });
@@ -1372,7 +1373,7 @@
       const miss = cfg.req.filter(f => !o[f]).map(f => cfg.cols.find(c => c.n === f).h.replace(' *', ''));
       if (miss.length) errs.push('Baris ' + (i + 1) + ': isi ' + miss.join(', '));
       else if (rpNum(o.nominal) < 1) errs.push('Baris ' + (i + 1) + ': nominal minimal Rp 1');
-      if (k === 'pgl' && o.supplier_hutang && !o.id_hutang && !o.no_nota) errs.push('Baris ' + (i + 1) + ': Supplier Hutang diisi, pilih hutang yang dibayar atau isi No. Nota yang sama');
+      if (k === 'pgl' && o.supplier_hutang && !o.id_hutang) errs.push('Baris ' + (i + 1) + ': Supplier Hutang diisi, pilih hutang yang dibayar');
       if (k === 'pgl' && !o.supplier_hutang) o.id_hutang = '';
       delete o.kode_jenis;   // ditentukan server dari sub jenis
       rows.push(o); files.push(x.file);
