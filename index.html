@@ -507,7 +507,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 10, NEED_CODE_REV = 3;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 11, NEED_CODE_REV = 4;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -855,6 +855,26 @@
   }
   const badge = (t, c) => '<span class="badge b-' + c + '">' + esc(t) + '</span>';
   const sisaOf = r => Math.max(0, rpNum(r.nominal) - rpNum(r.terbayar));
+  // Rev 11: hutang kredit (tenor bulanan). Status cicilan bulan ym dihitung dari semua pembayaran hutang itu di bulan tsb (lewat Pengeluaran maupun manual).
+  const TGL_OPTS = () => Array.from({ length: 31 }, (_, i) => ({ v: String(i + 1), l: 'Tgl ' + (i + 1) }));
+  function kreditInfo(r, ym) {
+    const tn = +r.tenor || 0; if (!tn) return null;
+    ym = ym || today().slice(0, 7);
+    const cb = rpNum(r.cicilan_bulan) || Math.ceil(rpNum(r.nominal) / tn);
+    const bayar = D.cicilan.filter(c => c.jenis === 'Hutang' && c.ref_id === r.id && String(c.tanggal).slice(0, 7) === ym).reduce((t, c) => t + rpNum(c.nominal), 0);
+    const ke = Math.min(tn, Math.floor(rpNum(r.terbayar) / (cb || 1))), tg = +r.tgl_tempo || 0;
+    const kini = ym === today().slice(0, 7), lewat = kini ? tg && +today().slice(8, 10) > tg : ym < today().slice(0, 7);
+    let st, txt;
+    if (r.status === 'Lunas') { st = 'g'; txt = 'Lunas'; }
+    else if (String(r.tanggal).slice(0, 7) >= ym && !bayar) { st = 'gray'; txt = 'Cicilan mulai bulan berikutnya'; }
+    else if (bayar >= Math.min(cb, sisaOf(r) + bayar)) { st = 'g'; txt = 'Sudah dibayar'; }
+    else if (bayar > 0) { st = 'a'; txt = 'Kurang ' + rp(cb - bayar); }
+    else { st = lewat ? 'r' : 'a'; txt = lewat ? 'Belum dibayar (lewat tgl ' + tg + ')' : 'Belum dibayar' + (tg ? ' (tempo tgl ' + tg + ')' : ''); }
+    return { tn: tn, cb: cb, ke: ke, bayar: bayar, st: st, txt: txt, ym: ym };
+  }
+  const kreditTxt = (r, ym) => { const k = kreditInfo(r, ym); return k ? 'Kredit ' + k.tn + ' bln × ' + rp(k.cb) + ' · cicilan terbayar ' + k.ke + '/' + k.tn + ' · ' + blnLabel(k.ym) + ': ' + k.txt : ''; };
+  const kreditHtml = r => { const k = kreditInfo(r); if (!k) return '<span class="muted">-</span>'; const cl = { g: 'green', a: 'amber', r: 'red', gray: 'gray' }[k.st];
+    return '<small>' + k.tn + ' bln × ' + esc(rp(k.cb)) + (r.tgl_tempo ? ', tgl ' + esc(r.tgl_tempo) : '') + '<br>terbayar ' + k.ke + '/' + k.tn + '</small><br>' + badge((k.st === 'g' ? '✅ ' : k.st === 'r' ? '⚠️ ' : '') + blnLabel(k.ym).split(' ')[0] + ': ' + k.txt, cl); };
   const lewatTempo = r => !!r.jatuh_tempo && r.jatuh_tempo < today() && r.status !== 'Lunas';
   const statusBadge = r => (r.status === 'Lunas' ? badge('Lunas', 'green') : badge('Belum Lunas', 'red')) + (lewatTempo(r) ? ' ' + badge('Lewat jatuh tempo', 'amber') : '');
   const fmtRpInput = v => { const n = rpNum(v); return v === '' || v == null || String(v).replace(/[^\d]/g, '') === '' ? '' : fmtNum(n); };
@@ -963,7 +983,10 @@
         { n: 'kode_sub', l: 'Sub Jenis *', t: 'select', req: 1, dependsOn: 'kode_jenis', opts: r => jkSubOpts(r.kode_jenis) },
         { n: 'supplier', l: 'Supplier Hutang *', t: 'pihak', req: 1 },
         { n: 'no_nota', l: 'No. Nota', hint: 'Dipakai untuk mencocokkan pembayaran lewat Pengeluaran.' },
-        { n: 'jatuh_tempo', l: 'Jatuh Tempo', t: 'date', free: 1 }
+        { n: 'jatuh_tempo', l: 'Jatuh Tempo', t: 'date', free: 1 },
+        { n: 'tenor', l: 'Tenor (bulan)', hint: 'Isi bila hutang dibayar kredit bulanan. Kosongkan untuk hutang biasa.' },
+        { n: 'cicilan_bulan', l: 'Cicilan per Bulan (Rp)', t: 'rp', hint: 'Kosongkan: dihitung otomatis nominal ÷ tenor.' },
+        { n: 'tgl_tempo', l: 'Jatuh Tempo Tiap Bulan', t: 'select', ph: '— Tanggal —', opts: TGL_OPTS }
       ]
     },
     Piutang: {
@@ -1284,7 +1307,10 @@
       { n: 'kode_sub', h: 'Sub Jenis *', t: 'sel', opts: it => jkSubOpts(it.kode_jenis), dep: 'kode_jenis', w: 220 },
       { n: 'supplier', h: 'Supplier Hutang *', t: 'pihak', w: 200 },
       { n: 'no_nota', h: 'No. Nota', t: 'txt', w: 120 },
-      { n: 'jatuh_tempo', h: 'Jatuh Tempo', t: 'date', w: 140 }] },
+      { n: 'jatuh_tempo', h: 'Jatuh Tempo', t: 'date', w: 140 },
+      { n: 'tenor', h: 'Tenor (bln)', t: 'txt', w: 80 },
+      { n: 'cicilan_bulan', h: 'Cicilan/Bulan', t: 'rp', w: 130 },
+      { n: 'tgl_tempo', h: 'Tempo Tiap Bln', t: 'sel', opts: TGL_OPTS, ph: '—', w: 100 }] },
     ptg: { req: ['keterangan', 'nominal', 'penghutang'], cols: [
       { n: 'keterangan', h: 'Keterangan *', t: 'txt', w: 240 },
       { n: 'nominal', h: 'Nominal (Rp) *', t: 'rp', w: 150 },
@@ -1422,7 +1448,8 @@
       { h: 'Nominal', cls: 'num', v: r => esc(rp(rpNum(r.nominal))), c: r => rpNum(r.nominal) },
       { h: 'Terbayar', cls: 'num', v: r => esc(rp(rpNum(r.terbayar))), c: r => rpNum(r.terbayar) },
       { h: 'Sisa', cls: 'num', v: r => '<strong>' + esc(rp(sisaOf(r))) + '</strong>', c: r => sisaOf(r) },
-      { h: 'Status', cls: 'st', v: statusBadge, c: r => r.status }],
+      { h: 'Status', cls: 'st', v: statusBadge, c: r => r.status },
+      { h: 'Kredit / Cicilan Bulan Ini', v: kreditHtml, c: r => kreditTxt(r) }],
     ptg: [
       { h: 'Tanggal', cls: 'dt', v: r => esc(fmtShort(r.tanggal)), c: r => r.tanggal },
       { h: 'No. Transaksi', cls: 'kd', v: r => '<strong>' + esc(r.id) + '</strong>', c: r => r.id },
@@ -1947,7 +1974,7 @@
       TN += n; TB += byr; TS += sisa;
       m.rows.push({ cls: 'sec', c: [letter(i), '', c, lbl.pihak(c), '', n, byr, sisa, L.filter(r => r.status === 'Lunas').length + '/' + L.length + ' lunas'] });
       L.forEach((r, x) => {
-        m.rows.push({ c: [String(x + 1), fmtShort(r.tanggal), r.id, r.keterangan, r.jatuh_tempo ? fmtShort(r.jatuh_tempo) : '-', rpNum(r.nominal), rpNum(r.terbayar), sisaOf(r), r.status + (lewatTempo(r) ? ' (lewat tempo)' : '')] });
+        m.rows.push({ c: [String(x + 1), fmtShort(r.tanggal), r.id, r.keterangan, r.jatuh_tempo ? fmtShort(r.jatuh_tempo) : '-', rpNum(r.nominal), rpNum(r.terbayar), sisaOf(r), r.status + (lewatTempo(r) ? ' (lewat tempo)' : '') + (k === 'htg' && r.tenor ? ' · ' + kreditTxt(r) : '')] });
         if (S.cicil) D.cicilan.filter(cc => cc.jenis === ty.t && cc.ref_id === r.id).sort((p, q) => p.tanggal.localeCompare(q.tanggal)).forEach(cc => m.rows.push({ cls: 'sub', c: ['', fmtShort(cc.tanggal), cc.id, '↳ ' + (k === 'htg' ? 'Pembayaran' : 'Penerimaan') + (cc.keterangan ? ': ' + cc.keterangan : '') + (cc.penyimpanan ? ' (' + lbl.simpan(cc.penyimpanan) + ')' : ''), '', '', rpNum(cc.nominal), '', ''] }));
       });
     });
