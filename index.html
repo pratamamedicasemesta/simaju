@@ -405,6 +405,13 @@
     .tab-row{flex-wrap:wrap}
     .auto-val{display:flex;align-items:center;min-height:36px;padding:6px 10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:13px;color:#334155}
     .lk-tbl .lk-jen td{font-weight:700;background:#fff7f8}
+    .lk-tbl.mtx th,.lk-tbl.mtx td{padding:7px 6px;font-size:12px;white-space:nowrap}
+    .lk-tbl.mtx td:nth-child(3){white-space:normal;min-width:200px}
+    .lk-tbl.mtx .lk-sec td,.lk-tbl.mtx .lk-jen td{background:#fef9c3;font-weight:700}
+    .lk-tbl.mtx td.num{min-width:34px}
+    #printArea table.pr-mtx{font-size:8px;table-layout:auto}
+    #printArea table.pr-mtx th.n,#printArea table.pr-mtx td.n{width:auto;min-width:0;padding-left:2px;padding-right:2px}
+    #printArea table.pr-mtx tr.pr-grp td{background:#fef9c3}
     .chk{display:inline-flex;align-items:center;gap:6px;font-weight:400;cursor:pointer}
     .swal2-container{z-index:6000!important}
     #printArea td.n,#printArea th.n{text-align:right;white-space:nowrap}
@@ -499,7 +506,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 7, NEED_CODE_REV = 2;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 8, NEED_CODE_REV = 2;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -1529,17 +1536,19 @@
     if (P.mode === 'thn') return [P.thn + '-01-01', P.thn + '-12-31', 'Tahun ' + P.thn];
     if (P.mode === 'rentang') return [P.dari, P.sampai, 'Periode ' + fmtId(P.dari) + ' s.d. ' + fmtId(P.sampai)];
     if (P.mode === 'semua') return ['', '', 'Semua periode'];
+    if (P.mode === 'mhar') return [P.bln + '-01', lastDay(P.bln), 'Rincian harian, bulan ' + blnLabel(P.bln)];
+    if (P.mode === 'mbln') return [P.thn + '-01-01', P.thn + '-12-31', 'Rincian bulanan, tahun ' + P.thn];
     if (P.mode === 'harbln') return [P.bln + '-01', lastDay(P.bln), 'Harian dalam bulan ' + blnLabel(P.bln)];
     if (P.mode === 'blnthn') return [P.thn + '-01-01', P.thn + '-12-31', 'Bulanan dalam tahun ' + P.thn];
     return [P.bln + '-01', lastDay(P.bln), 'Bulan ' + blnLabel(P.bln)];
   }
   const yearOpts = () => { const y = +today().slice(0, 4), o = []; for (let i = y + 1; i >= y - 6; i--) o.push({ v: String(i), l: String(i) }); return o; };
   function perHtml(P, modes) {
-    const M = { hari: 'Harian', bln: 'Bulanan', thn: 'Tahunan', rentang: 'Rentang tanggal', semua: 'Semua periode', harbln: 'Harian dalam sebulan (ringkas)', blnthn: 'Bulanan dalam setahun (ringkas)' };
+    const M = { hari: 'Harian', bln: 'Bulanan', thn: 'Tahunan', rentang: 'Rentang tanggal', semua: 'Semua periode', harbln: 'Harian dalam sebulan (ringkas)', blnthn: 'Bulanan dalam setahun (ringkas)', mhar: 'Rincian harian dalam sebulan', mbln: 'Rincian bulanan dalam setahun' };
     let h = fltSel('pr_mode', 'Periode', (modes || ['hari', 'bln', 'thn', 'rentang']).map(m => ({ v: m, l: M[m] })), P.mode, null);
     if (P.mode === 'hari') h += fltDate('pr_tgl', 'Tanggal', P.tgl);
-    else if (P.mode === 'bln' || P.mode === 'harbln') h += '<div class="fg"><label for="pr_bln">Bulan</label><input type="month" id="pr_bln" class="form-control" value="' + esc(P.bln) + '"></div>';
-    else if (P.mode === 'thn' || P.mode === 'blnthn') h += fltSel('pr_thn', 'Tahun', yearOpts(), P.thn, null);
+    else if (P.mode === 'bln' || P.mode === 'harbln' || P.mode === 'mhar') h += '<div class="fg"><label for="pr_bln">Bulan</label><input type="month" id="pr_bln" class="form-control" value="' + esc(P.bln) + '"></div>';
+    else if (P.mode === 'thn' || P.mode === 'blnthn' || P.mode === 'mbln') h += fltSel('pr_thn', 'Tahun', yearOpts(), P.thn, null);
     else if (P.mode === 'rentang') h += fltDate('pr_dari', 'Dari', P.dari) + fltDate('pr_sampai', 'Sampai', P.sampai);
     return h;
   }
@@ -1668,11 +1677,61 @@
 
   /* ====================== MODEL TABEL LAPORAN (layar, cetak, CSV) ====================== */
   // model = { head: [{ h, n }], rows: [{ cls: 'sec' | 'sub' | 'tot' | '', c: [...] }] }; angka = number (diformat otomatis)
-  const cellTxt = v => typeof v === 'number' ? fmtNum(v) : (v == null ? '' : String(v));
+
+  /* ====================== RINCIAN HARIAN / BULANAN (matriks, Rev 8) ====================== */
+  // mhar = rincian harian dalam sebulan (kolom tanggal 1-31), mbln = rincian bulanan dalam setahun (kolom Jan-Des); nilai 0 tampil "-"
+  const isMtx = P => !!P && (P.mode === 'mhar' || P.mode === 'mbln');
+  function mtxCols(P) {
+    const o = [];
+    if (P.mode === 'mhar') { const n = +lastDay(P.bln).slice(8); for (let d = 1; d <= n; d++) { const k = P.bln + '-' + pad(d); o.push({ h: String(d), key: k, a: k, b: k }); } }
+    else for (let i = 1; i <= 12; i++) { const ym = P.thn + '-' + pad(i); o.push({ h: BULAN[i - 1].slice(0, 3), key: ym, a: ym + '-01', b: lastDay(ym) }); }
+    return o;
+  }
+  const mtxKey = (P, t) => P.mode === 'mhar' ? String(t) : String(t).slice(0, 7);
+  // { kode: { kolom: jumlah } }; keyFn boleh mengembalikan beberapa kode (mis. jenis dan sub jenis)
+  function mtxAgg(P, rows, keyFn) {
+    const o = {};
+    rows.forEach(r => { [].concat(keyFn(r)).forEach(k => { if (!k) return; const x = o[k] || (o[k] = {}), c = mtxKey(P, r.tanggal); x[c] = (x[c] || 0) + rpNum(r.nominal); }); });
+    return o;
+  }
+  function mtxModel(P, first, perTxt) {
+    const cols = mtxCols(P);
+    return { mtx: true, P: P, cols: cols, perTxt: perTxt, rows: [], head: [{ h: 'No', c: 1 }, { h: 'Kode' }, { h: first }].concat(cols.map(c => ({ h: c.h, n: 1 })), [{ h: 'TOTAL', n: 1 }]) };
+  }
+  function mtxRow(m, cls, no, kode, nama, map) {
+    const v = m.cols.map(c => (map && map[c.key]) || 0);
+    return { cls: cls, c: [no, kode, nama].concat(v, [v.reduce((x, y) => x + y, 0)]) };
+  }
+  const mtxBlank = (m, cls, no, kode, nama) => ({ cls: cls, c: [no, kode, nama].concat(m.cols.map(() => ''), ['']) });
+  // pohon jenis + sub jenis lengkap (yang tanpa transaksi tetap tampil)
+  function mtxTree(m, rows, list, root, clsJ, clsS, noS) {
+    const ag = mtxAgg(m.P, rows, r => [r.kode_jenis, r.kode_sub]);
+    jenisList(list, root).forEach((j, i) => {
+      m.rows.push(mtxRow(m, clsJ, clsJ === 'sec' ? letter(i) : String(i + 1), j.kode, j.nama, ag[j.kode]));
+      subList(list, j.kode).forEach((x, n) => m.rows.push(mtxRow(m, clsS, noS ? (i + 1) + '.' + (n + 1) : String(n + 1), x.kode, x.nama, ag[x.kode])));
+    });
+    Object.keys(ag).filter(c => !by(list, 'kode', c)).forEach(c => m.rows.push(mtxRow(m, clsS, '', c, c + ' (tidak ada di master)', ag[c])));
+  }
+  // cetak: kolom tanggal dipecah 16 per tabel agar muat di kertas A4 mendatar
+  function mtxPrint(m) {
+    const per = 16, n = m.cols.length;
+    if (n <= 13) return lapTable(Object.assign({}, m, { mtxOk: 1 }), true);
+    let h = '';
+    for (let i = 0; i < n; i += per) {
+      const last = i + per >= n, idx = [0, 1, 2];
+      for (let j = i; j < Math.min(n, i + per); j++) idx.push(3 + j);
+      if (last) idx.push(3 + n);
+      const sub = { mtx: true, mtxOk: 1, head: idx.map(x => m.head[x]), rows: m.rows.map(r => ({ cls: r.cls, c: idx.map(x => r.c[x]) })) };
+      h += '<div class="pr-sec">' + (m.P.mode === 'mhar' ? 'Tanggal ' : 'Bulan ') + esc(m.cols[i].h) + ' - ' + esc(m.cols[Math.min(n, i + per) - 1].h) + (last ? ' dan TOTAL' : '') + '</div>' + lapTable(sub, true);
+    }
+    return h;
+  }
   function lapTable(m, print) {
-    if (print) return '<table class="pr-rf"><thead><tr>' + m.head.map(h => '<th' + (h.n ? ' class="n"' : h.c ? ' class="c"' : '') + '>' + esc(h.h) + '</th>').join('') + '</tr></thead><tbody>' +
+    const cellTxt = v => m.mtx && v === 0 ? '-' : typeof v === 'number' ? fmtNum(v) : (v == null ? '' : String(v));
+    if (print && m.mtx && !m.mtxOk) return mtxPrint(m);
+    if (print) return '<table class="pr-rf' + (m.mtx ? ' pr-mtx' : '') + '"><thead><tr>' + m.head.map(h => '<th' + (h.n ? ' class="n"' : h.c ? ' class="c"' : '') + '>' + esc(h.h) + '</th>').join('') + '</tr></thead><tbody>' +
       (m.rows.length ? m.rows.map(r => '<tr' + (r.cls === 'sec' || r.cls === 'jen' ? ' class="pr-grp"' : r.cls === 'tot' ? ' class="pr-grand"' : '') + '>' + r.c.map((v, i) => '<td' + (m.head[i] && m.head[i].n ? ' class="n"' : m.head[i] && m.head[i].c ? ' class="c"' : '') + (r.span && i === r.c.length - 1 ? ' colspan="' + r.span + '"' : '') + '>' + esc(cellTxt(v)) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + m.head.length + '" style="text-align:center">Tidak ada data.</td></tr>') + '</tbody></table>';
-    return '<div class="table-responsive"><table class="t tidy lk-tbl"><thead><tr>' + m.head.map(h => '<th' + (h.n ? ' class="num"' : '') + '>' + esc(h.h) + '</th>').join('') + '</tr></thead><tbody>' +
+    return '<div class="table-responsive"><table class="t tidy lk-tbl' + (m.mtx ? ' mtx' : '') + '"><thead><tr>' + m.head.map(h => '<th' + (h.n ? ' class="num"' : '') + '>' + esc(h.h) + '</th>').join('') + '</tr></thead><tbody>' +
       (m.rows.length ? m.rows.map(r => '<tr class="' + (r.cls === 'sec' ? 'lk-sec' : r.cls === 'tot' ? 'lk-tot' : r.cls === 'sub' ? 'lk-sub' : r.cls === 'jen' ? 'lk-jen' : '') + '">' + r.c.map((v, i) => '<td' + (m.head[i] && m.head[i].n ? ' class="num' + (typeof v === 'number' && v < 0 ? ' neg' : '') + '"' : '') + (r.span && i === r.c.length - 1 ? ' colspan="' + r.span + '"' : '') + '>' + esc(cellTxt(v)) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + m.head.length + '" class="empty">Tidak ada data pada periode ini.</td></tr>') + '</tbody></table></div>';
   }
   const lapCsvRows = m => m.rows.map(r => r.c.map(v => v == null ? '' : v));
@@ -1692,6 +1751,22 @@
     const T = sumN(rows), N = rows.length;
     const H = (h, n) => ({ h: h, n: !!n });
     const out = { perTxt: perTxt, grpTxt: (LP_GRP[k].find(g => g.v === S.grp) || {}).l, rows: [] };
+    if (isMtx(S.per)) {
+      const grp = S.grp === 'hari' || S.grp === 'rinci' ? 'jenis' : S.grp, gl = (LP_GRP[k].find(g => g.v === grp) || {}).l;
+      const m = mtxModel(S.per, grp === 'jenis' ? 'Kategori / Jenis' : grp === 'tarif' ? 'Jenis Tarif' : grp === 'simpan' ? (k === 'pdp' ? 'Penyimpanan' : 'Sumber Dana') : 'Supplier', perTxt);
+      m.grpTxt = gl;
+      if (grp === 'jenis') mtxTree(m, rows, list, root, 'sec', '', false);
+      else {
+        const keyF = grp === 'tarif' ? r => r.kode_tarif : grp === 'simpan' ? r => r.penyimpanan || '-' : r => r.supplier || '-';
+        const ag = mtxAgg(S.per, rows, keyF);
+        const keys = grp === 'tarif' ? D.tarif.slice().sort(cmpKode('kode')).map(x => x.kode) : grp === 'simpan' ? D.penyimpanan.map(x => x.kode) : [];
+        Object.keys(ag).sort(natCmp).forEach(c => { if (keys.indexOf(c) < 0) keys.push(c); });
+        const nm = grp === 'tarif' ? lbl.tarifN : grp === 'simpan' ? (c => c === '-' ? 'Tidak diisi' : lbl.simpan(c)) : (c => c === '-' ? 'Tanpa supplier' : lbl.pihak(c));
+        keys.forEach((c, i) => m.rows.push(mtxRow(m, '', String(i + 1), c === '-' ? '' : c, nm(c), ag[c])));
+      }
+      m.rows.push(mtxRow(m, 'tot', '', '', 'TOTAL ' + ty.judul.toUpperCase(), mtxAgg(S.per, rows, () => 'T').T));
+      return m;
+    }
     if (lpRingkas(S)) {   // Rev 6: ringkasan nominal saja, satu baris per tanggal / per bulan (termasuk yang kosong)
       const harian = S.per.mode === 'harbln', o = {};
       rows.forEach(r => { const kk = harian ? r.tanggal : r.tanggal.slice(0, 7); o[kk] = (o[kk] || 0) + rpNum(r.nominal); });
@@ -1742,14 +1817,14 @@
       Object.keys(o).sort(G.sort || (S.nol ? natCmp : (x, y) => o[y].t - o[x].t)).forEach((c, i) => out.rows.push({ c: [String(i + 1), S.grp === 'hari' ? ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(c + 'T00:00:00').getDay()] : G.kode(c), G.nama(c), o[c].n, o[c].t, pct(o[c].t, T)] }));
       if (N || S.nol) out.rows.push(tot(ty.judul.toUpperCase()));
     }
-    if (S.nol && S.grp !== 'rinci') out.grpTxt += ' (termasuk yang 0)';
+    if (S.nol && S.grp !== 'rinci' && !lpRingkas(S)) out.grpTxt += ' (termasuk yang 0)';
     return out;
   }
   function renderLap(k) {
     const S = lpState(k), ty = TY[k];
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>📑 Laporan ' + esc(ty.judul) + '</h4><div class="btn-row">' +
       (menuOk(ty.t, 'C') ? '<button class="btn btn-outline btn-sm" data-act="lp-csv" data-k="' + k + '">⬇️ CSV</button><button class="btn btn-primary btn-sm" data-act="lp-print" data-k="' + k + '">🖨️ Cetak</button>' : '') +
-      '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per, k === 'pdp' ? ['hari', 'bln', 'thn', 'rentang', 'harbln', 'blnthn'] : null) + (lpRingkas(S) ? '' : fltSel('lp_grp', 'Kelompokkan', LP_GRP[k], S.grp, null) + '<div class="fg"><label>Tambahan</label><label class="chk" style="min-height:36px"><input type="checkbox" id="lp_nol"' + (S.nol ? ' checked' : '') + '> Tampilkan semua termasuk yang 0</label></div>') + '</div><div id="lapBody"></div></div></div>';
+      '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per, k === 'pdp' ? ['hari', 'bln', 'thn', 'rentang', 'harbln', 'blnthn', 'mhar', 'mbln'] : ['hari', 'bln', 'thn', 'rentang', 'mhar', 'mbln']) + (lpRingkas(S) ? '' : isMtx(S.per) ? fltSel('lp_grp', 'Baris', LP_GRP[k].filter(g => g.v !== 'hari' && g.v !== 'rinci'), S.grp, null) : fltSel('lp_grp', 'Kelompokkan', LP_GRP[k], S.grp, null) + '<div class="fg"><label>Tambahan</label><label class="chk" style="min-height:36px"><input type="checkbox" id="lp_nol"' + (S.nol ? ' checked' : '') + '> Tampilkan semua termasuk yang 0</label></div>') + '</div><div id="lapBody"></div></div></div>';
     wirePer(S.per, () => renderLap(k), () => renderLapBody(k));
     if ($('#lp_nol')) $('#lp_nol').addEventListener('change', e => { S.nol = e.target.checked; renderLapBody(k); });
     if ($('#lp_grp')) $('#lp_grp').addEventListener('change', e => { S.grp = e.target.value; renderLapBody(k); });
@@ -1768,7 +1843,7 @@
   function lapPrint(k) {
     const ty = TY[k];
     openPrintDlg({
-      scope: ty.t, orient: lpState(k).grp === 'rinci' ? 'landscape' : 'portrait', title: 'LAPORAN ' + ty.judul.toUpperCase(),
+      scope: ty.t, orient: lpState(k).grp === 'rinci' || isMtx(lpState(k).per) ? 'landscape' : 'portrait', title: 'LAPORAN ' + ty.judul.toUpperCase(),
       ket: () => { const m = lapModel(k); return m.perTxt + ' · ' + m.grpTxt; },
       build: (info, o) => { const m = lapModel(k); return kopHtml(info.settings, titleHtml(o.title), metaHtml(m.perTxt + ' · ' + m.grpTxt, o)) + lapTable(m, true) + signsHtml(info.signers, o, info.settings); }
     });
@@ -1783,6 +1858,22 @@
     const H = (h, n) => ({ h: h, n: !!n });
     const m = { head: [H('No'), H('Tanggal'), H('No. Transaksi'), H('Keterangan'), H('Jatuh Tempo'), H('Nominal (Rp)', 1), H('Terbayar (Rp)', 1), H('Sisa (Rp)', 1), H('Status')], rows: [],
       perTxt: perTxt + (S.status ? ' · ' + (S.status === 'tempo' ? 'Lewat jatuh tempo' : S.status) : ' · Semua status') + (S.pihak ? ' · ' + lbl.pihak(S.pihak) : '') };
+    if (isMtx(S.per)) {
+      const mm = mtxModel(S.per, k === 'htg' ? 'Supplier' : 'Penghutang', m.perTxt);
+      const ag = mtxAgg(S.per, rows, r => r[pf]), tops = {};
+      Object.keys(ag).forEach(c => { const t = pihakTop(c); (tops[t] = tops[t] || []).push(c); });
+      Object.keys(tops).sort(natCmp).forEach((t, i) => {
+        const L = tops[t].sort(natCmp), sum = {};
+        L.forEach(c => Object.keys(ag[c]).forEach(x => { sum[x] = (sum[x] || 0) + ag[c][x]; }));
+        mm.rows.push(mtxRow(mm, 'sec', letter(i), t, lbl.pihak(t), sum));
+        L.filter(c => c !== t).forEach((c, x) => mm.rows.push(mtxRow(mm, '', String(x + 1), c, lbl.pihak(c), ag[c])));
+      });
+      mm.rows.push(mtxRow(mm, 'tot', '', '', 'TOTAL ' + ty.judul.toUpperCase() + ' BARU', mtxAgg(S.per, rows, () => 'T').T));
+      const ids = {}; live(DEFS[ty.t].dk).forEach(r => { if (!S.pihak || r[pf] === S.pihak) ids[r.id] = 1; });
+      const cc = inRange(D.cicilan.filter(c => c.jenis === ty.t && ids[c.ref_id]), a, b);
+      mm.rows.push(mtxRow(mm, 'sub', '', '', (k === 'htg' ? 'Pembayaran hutang' : 'Penerimaan piutang') + ' (cicilan, semua status)', mtxAgg(S.per, cc, () => 'T').T));
+      return mm;
+    }
     const g = {};
     rows.forEach(r => { (g[r[pf]] = g[r[pf]] || []).push(r); });
     let TN = 0, TB = 0, TS = 0;
@@ -1803,14 +1894,14 @@
     const S = lhState(k), ty = TY[k];
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>📑 Laporan ' + esc(ty.judul) + '</h4><div class="btn-row">' +
       (menuOk(ty.t, 'C') ? '<button class="btn btn-outline btn-sm" data-act="lh-csv" data-k="' + k + '">⬇️ CSV</button><button class="btn btn-primary btn-sm" data-act="lh-print" data-k="' + k + '">🖨️ Cetak</button>' : '') +
-      '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per, ['semua', 'bln', 'thn', 'rentang']) +
+      '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per, ['semua', 'bln', 'thn', 'rentang', 'mhar', 'mbln']) +
       fltSel('lh_status', 'Status', [{ v: 'Belum Lunas', l: 'Belum Lunas' }, { v: 'Lunas', l: 'Lunas' }, { v: 'tempo', l: 'Lewat jatuh tempo' }], S.status, 'Semua status') +
       fltSel('lh_pihak', k === 'htg' ? 'Supplier' : 'Penghutang', pihakOpts(k === 'ptg' ? 'O.08' : ''), S.pihak, 'Semua') +
-      '<div class="fg"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="lh_cicil"' + (S.cicil ? ' checked' : '') + '> Tampilkan rincian cicilan</label></div></div><div id="lapBody"></div></div></div>';
+      (isMtx(S.per) ? '' : '<div class="fg"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="lh_cicil"' + (S.cicil ? ' checked' : '') + '> Tampilkan rincian cicilan</label></div>') + '</div><div id="lapBody"></div></div></div>';
     wirePer(S.per, () => renderLapHP(k), () => renderLapHPBody(k));
     $('#lh_status').addEventListener('change', e => { S.status = e.target.value; renderLapHPBody(k); });
     $('#lh_pihak').addEventListener('change', e => { S.pihak = e.target.value; renderLapHPBody(k); });
-    $('#lh_cicil').addEventListener('change', e => { S.cicil = e.target.checked; renderLapHPBody(k); });
+    if ($('#lh_cicil')) $('#lh_cicil').addEventListener('change', e => { S.cicil = e.target.checked; renderLapHPBody(k); });
     renderLapHPBody(k);
   }
   function renderLapHPBody(k) {
@@ -1847,7 +1938,27 @@
     const A = sumN(pd), B = sumN(pg), P1 = sumN(ptB), H1 = sumN(htMan);
     return { pd: pd, pg: pg, A: A, B: B, op: A - B, P1: P1, H1: H1, H1f: sumN(htB) - H1, bayarH: ccIn('Hutang'), terimaP: ccIn('Piutang'), sisaH: sisaAkhir('hutang', 'Hutang'), sisaP: sisaAkhir('piutang', 'Piutang'), bersih: A - B + P1 - H1 };
   }
-  const LRS = { bln: today().slice(0, 7) };
+  const LRS = { bln: today().slice(0, 7), thn: today().slice(0, 4), mode: 'bln' };
+  function lrMtx() {
+    const P = { mode: LRS.mode, bln: LRS.bln, thn: LRS.thn }, [a, b, perTxt] = perRange(P);
+    const m = mtxModel(P, 'Uraian', perTxt), X = {};
+    m.cols.forEach(c => { X[c.key] = lrCalc(c.a, c.b); });
+    const f = fld => { const o = {}; m.cols.forEach(c => { o[c.key] = X[c.key][fld]; }); return o; };
+    const pd = inRange(live('pendapatan'), a, b).filter(r => !r._pend), pg = inRange(live('pengeluaran'), a, b).filter(r => !r._pend);
+    m.rows.push(mtxBlank(m, 'sec', 'A', 'F.01', 'PENDAPATAN')); mtxTree(m, pd, D.jpendapatan, 'F.01', 'jen', 'sub', true); m.rows.push(mtxRow(m, '', '', '', 'Jumlah Pendapatan', f('A')));
+    m.rows.push(mtxBlank(m, 'sec', 'B', 'F.02', 'PENGELUARAN')); mtxTree(m, pg, D.jpengeluaran, 'F.02', 'jen', 'sub', true); m.rows.push(mtxRow(m, '', '', '', 'Jumlah Pengeluaran', f('B')));
+    m.rows.push(mtxRow(m, 'tot', 'C', '', 'LABA / RUGI OPERASIONAL (A - B)', f('op')));
+    m.rows.push(mtxBlank(m, 'sec', 'D', 'F.03 / F.04', 'HUTANG DAN PIUTANG'));
+    m.rows.push(mtxRow(m, 'sub', '1', 'F.04', '(+) Piutang baru', f('P1')));
+    m.rows.push(mtxRow(m, 'sub', '2', 'F.03', '(-) Hutang baru di luar pengeluaran F.02', f('H1')));
+    m.rows.push(mtxRow(m, 'tot', 'E', '', 'LABA / RUGI BERSIH (C + D1 - D2)', f('bersih')));
+    m.rows.push(mtxBlank(m, 'sec', 'F', '', 'INFORMASI ARUS KAS'));
+    m.rows.push(mtxRow(m, 'sub', '1', '', 'Hutang baru dari pengeluaran F.02 (sudah termasuk di B)', f('H1f')));
+    m.rows.push(mtxRow(m, 'sub', '2', '', 'Pembayaran hutang (cicilan)', f('bayarH')));
+    m.rows.push(mtxRow(m, 'sub', '3', '', 'Penerimaan piutang (cicilan)', f('terimaP')));
+    return m;
+  }
+  const lrPerTxt = () => isMtx(LRS) ? perRange(LRS)[2] : 'Bulan ' + blnLabel(LRS.bln);
   function lrModel(ym) {
     const x = lrCalc(ym + '-01', lastDay(ym));
     const m = { head: [{ h: 'No' }, { h: 'Kode' }, { h: 'Uraian' }, { h: 'Nominal (Rp)', n: 1 }], rows: [], x: x };
@@ -1889,13 +2000,18 @@
   function renderLR() {
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>⚖️ Laporan Laba Rugi</h4><div class="btn-row">' +
       (menuOk('LabaRugi', 'C') ? '<button class="btn btn-outline btn-sm" data-act="lr-csv">⬇️ CSV</button><button class="btn btn-primary btn-sm" data-act="lr-print">🖨️ Cetak</button>' : '') +
-      '</div></div><div class="panel-body"><div class="filters"><div class="fg"><label for="lr_bln">Bulan</label><input type="month" id="lr_bln" class="form-control" value="' + esc(LRS.bln) + '"></div></div><div id="lapBody"></div></div></div>';
-    $('#lr_bln').addEventListener('change', e => { if (!e.target.value) return; LRS.bln = e.target.value; ensureRange(LRS.bln.slice(0, 4) + '-01-01').then(renderLRBody, showErr); renderLRBody(); });
-    ensureRange(LRS.bln.slice(0, 4) + '-01-01').then(renderLRBody, showErr);
+      '</div></div><div class="panel-body"><div class="filters">' + fltSel('lr_mode', 'Tampilan', [{ v: 'bln', l: 'Bulanan' }, { v: 'mhar', l: 'Rincian harian dalam sebulan' }, { v: 'mbln', l: 'Rincian bulanan dalam setahun' }], LRS.mode, null) +
+      (LRS.mode === 'mbln' ? fltSel('lr_thn', 'Tahun', yearOpts(), LRS.thn, null) : '<div class="fg"><label for="lr_bln">Bulan</label><input type="month" id="lr_bln" class="form-control" value="' + esc(LRS.bln) + '"></div>') + '</div><div id="lapBody"></div></div></div>';
+    const yr = () => LRS.mode === 'mbln' ? LRS.thn : LRS.bln.slice(0, 4);
+    $('#lr_mode').addEventListener('change', e => { LRS.mode = e.target.value; renderLR(); });
+    if ($('#lr_bln')) $('#lr_bln').addEventListener('change', e => { if (!e.target.value) return; LRS.bln = e.target.value; LRS.thn = LRS.bln.slice(0, 4); ensureRange(yr() + '-01-01').then(renderLRBody, showErr); renderLRBody(); });
+    if ($('#lr_thn')) $('#lr_thn').addEventListener('change', e => { LRS.thn = e.target.value; ensureRange(yr() + '-01-01').then(renderLRBody, showErr); renderLRBody(); });
+    ensureRange(yr() + '-01-01').then(renderLRBody, showErr);
     renderLRBody();
   }
   function renderLRBody() {
     const box = $('#lapBody'); if (!box) return;
+    if (isMtx(LRS)) { const mx = lrMtx(); box.innerHTML = '<div class="lk-title">LAPORAN LABA RUGI</div><div class="muted" style="text-align:center;margin-bottom:10px">' + esc(mx.perTxt) + '</div>' + lapTable(mx) + '<div class="note-box">' + esc(LR_NOTE) + '</div>'; return; }
     const m = lrModel(LRS.bln);
     box.innerHTML = '<div class="lk-title">LAPORAN LABA RUGI</div><div class="muted" style="text-align:center;margin-bottom:10px">Bulan ' + esc(blnLabel(LRS.bln)) + '</div>' +
       '<div class="kpi-grid k4">' + [['Pendapatan', m.x.A, 'g'], ['Pengeluaran', m.x.B, 'a'], ['Laba operasional', m.x.op, m.x.op < 0 ? 'r' : 'g'], ['Laba bersih', m.x.bersih, m.x.bersih < 0 ? 'r' : 'g']].map(k => '<div class="kpi ' + k[2] + '"><span>' + k[0] + '</span><h4 class="' + (k[1] < 0 ? 'neg' : '') + '">' + esc(rp(k[1])) + '</h4></div>').join('') + '</div>' +
@@ -1904,22 +2020,38 @@
   }
   async function lrCsv() {
     try {
-      await call('getPrintInfo', 'LabaRugi', 'CSV laba rugi ' + blnLabel(LRS.bln));
+      await call('getPrintInfo', 'LabaRugi', 'CSV laba rugi ' + lrPerTxt());
+      if (isMtx(LRS)) { const mx = lrMtx(); downloadCsv('laba-rugi-' + (LRS.mode === 'mbln' ? LRS.thn : LRS.bln), mx.head.map(h => h.h), lapCsvRows(mx)); return; }
       const m = lrModel(LRS.bln), r = lrRekap(LRS.bln.slice(0, 4));
       downloadCsv('laba-rugi-' + LRS.bln, m.head.map(h => h.h), lapCsvRows(m).concat([[]], [r.head.map(h => h.h)], lapCsvRows(r)));
     } catch (e) { showErr(e); }
   }
   function lrPrint() {
     openPrintDlg({
-      scope: 'LabaRugi', orient: 'portrait', title: 'LAPORAN LABA RUGI', ket: () => 'Bulan ' + blnLabel(LRS.bln),
-      build: (info, o) => kopHtml(info.settings, titleHtml(o.title), metaHtml('Bulan ' + blnLabel(LRS.bln), o)) + lapTable(lrModel(LRS.bln), true) +
+      scope: 'LabaRugi', orient: isMtx(LRS) ? 'landscape' : 'portrait', title: 'LAPORAN LABA RUGI', ket: lrPerTxt,
+      build: (info, o) => isMtx(LRS) ? kopHtml(info.settings, titleHtml(o.title), metaHtml(lrPerTxt(), o)) + lapTable(lrMtx(), true) + '<div class="pr-note">' + esc(LR_NOTE) + '</div>' + signsHtml(info.signers, o, info.settings) : kopHtml(info.settings, titleHtml(o.title), metaHtml('Bulan ' + blnLabel(LRS.bln), o)) + lapTable(lrModel(LRS.bln), true) +
         '<div class="pr-note">' + esc(LR_NOTE) + '</div><div class="pr-sec">REKAP 12 BULAN TAHUN ' + esc(LRS.bln.slice(0, 4)) + '</div>' + lapTable(lrRekap(LRS.bln.slice(0, 4)), true) +
         '<div class="pr-note">* Hutang baru di luar pengeluaran F.02.</div>' + signsHtml(info.signers, o, info.settings)
     });
   }
 
   /* ====================== ANALISIS KEUNTUNGAN ====================== */
-  const AN = { thn: today().slice(0, 4) };
+  const AN = { thn: today().slice(0, 4), bln: today().slice(0, 7), mode: 'thn' };
+  function anMtx() {
+    const P = { mode: AN.mode, bln: AN.bln, thn: AN.thn }, m = mtxModel(P, 'Uraian', perRange(P)[2]), X = {};
+    m.cols.forEach(c => { X[c.key] = lrCalc(c.a, c.b); });
+    const f = fld => { const o = {}; m.cols.forEach(c => { o[c.key] = X[c.key][fld]; }); return o; };
+    const pr = (no, t, num, den) => { const sN = m.cols.reduce((s, c) => s + X[c.key][num], 0), sD = m.cols.reduce((s, c) => s + X[c.key][den], 0); return { cls: 'sub', c: [no, '', t].concat(m.cols.map(c => X[c.key][den] ? pct(X[c.key][num], X[c.key][den]) : '-'), [pct(sN, sD)]) }; };
+    m.rows.push(mtxRow(m, '', '1', 'F.01', 'Pendapatan', f('A')));
+    m.rows.push(mtxRow(m, '', '2', 'F.02', 'Pengeluaran', f('B')));
+    m.rows.push(mtxRow(m, 'tot', '3', '', 'Laba operasional (1 - 2)', f('op')));
+    m.rows.push(pr('4', 'Margin operasional (3 ÷ 1)', 'op', 'A'));
+    m.rows.push(pr('5', 'Rasio biaya (2 ÷ 1)', 'B', 'A'));
+    m.rows.push(mtxRow(m, '', '6', 'F.04', 'Piutang baru', f('P1')));
+    m.rows.push(mtxRow(m, '', '7', 'F.03', 'Hutang baru di luar pengeluaran F.02', f('H1')));
+    m.rows.push(mtxRow(m, 'tot', '8', '', 'Laba bersih (3 + 6 - 7)', f('bersih')));
+    return m;
+  }
   const rpPendek = n => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e9 ? s + (Math.round(a / 1e8) / 10).toLocaleString('id-ID') + ' M' : a >= 1e6 ? s + (Math.round(a / 1e5) / 10).toLocaleString('id-ID') + ' jt' : a >= 1e3 ? s + Math.round(a / 1e3) + ' rb' : s + a; };
   function anCalc(thn) {
     const bl = [];
@@ -1944,13 +2076,18 @@
   function renderAnalisis() {
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>📈 Analisis Keuntungan</h4><div class="btn-row">' +
       (menuOk('Analisis', 'C') ? '<button class="btn btn-primary btn-sm" data-act="an-print">🖨️ Cetak</button>' : '') +
-      '</div></div><div class="panel-body"><div class="filters">' + fltSel('an_thn', 'Tahun', yearOpts(), AN.thn, null) + '</div><div id="anBody"></div></div></div>';
-    $('#an_thn').addEventListener('change', e => { AN.thn = e.target.value; ensureRange(AN.thn + '-01-01').then(renderAnBody, showErr); renderAnBody(); });
-    ensureRange(AN.thn + '-01-01').then(renderAnBody, showErr);
+      '</div></div><div class="panel-body"><div class="filters">' + fltSel('an_mode', 'Tampilan', [{ v: 'thn', l: 'Ringkasan tahunan' }, { v: 'mbln', l: 'Rincian bulanan dalam setahun' }, { v: 'mhar', l: 'Rincian harian dalam sebulan' }], AN.mode, null) +
+      (AN.mode === 'mhar' ? '<div class="fg"><label for="an_bln">Bulan</label><input type="month" id="an_bln" class="form-control" value="' + esc(AN.bln) + '"></div>' : fltSel('an_thn', 'Tahun', yearOpts(), AN.thn, null)) + '</div><div id="anBody"></div></div></div>';
+    const yr = () => AN.mode === 'mhar' ? AN.bln.slice(0, 4) : AN.thn;
+    $('#an_mode').addEventListener('change', e => { AN.mode = e.target.value; renderAnalisis(); });
+    if ($('#an_thn')) $('#an_thn').addEventListener('change', e => { AN.thn = e.target.value; ensureRange(yr() + '-01-01').then(renderAnBody, showErr); renderAnBody(); });
+    if ($('#an_bln')) $('#an_bln').addEventListener('change', e => { if (!e.target.value) return; AN.bln = e.target.value; ensureRange(yr() + '-01-01').then(renderAnBody, showErr); renderAnBody(); });
+    ensureRange(yr() + '-01-01').then(renderAnBody, showErr);
     renderAnBody();
   }
   function renderAnBody() {
     const box = $('#anBody'); if (!box) return;
+    if (isMtx(AN)) { const mx = anMtx(); box.innerHTML = '<div class="lk-title">ANALISIS KEUNTUNGAN</div><div class="muted" style="text-align:center;margin-bottom:10px">' + esc(mx.perTxt) + '</div>' + lapTable(mx) + '<div class="note-box">' + esc(LR_NOTE) + '</div>'; return; }
     const x = anCalc(AN.thn), nA = Math.max(1, x.aktif.length);
     const mx = Math.max(1, ...x.bl.map(b => Math.abs(b.op)));
     const kpi = (c, t, v, s) => '<div class="kpi ' + c + '"><span>' + t + '</span><h4' + (typeof v === 'number' && v < 0 ? ' class="neg"' : '') + '>' + esc(typeof v === 'number' ? rp(v) : v) + '</h4><small>' + esc(s || '') + '</small></div>';
@@ -1967,8 +2104,9 @@
   }
   function anPrint() {
     openPrintDlg({
-      scope: 'Analisis', orient: 'portrait', title: 'ANALISIS KEUNTUNGAN', ket: () => 'Tahun ' + AN.thn,
+      scope: 'Analisis', orient: isMtx(AN) ? 'landscape' : 'portrait', title: 'ANALISIS KEUNTUNGAN', ket: () => isMtx(AN) ? perRange(AN)[2] : 'Tahun ' + AN.thn,
       build: (info, o) => {
+        if (isMtx(AN)) { const mx = anMtx(); return kopHtml(info.settings, titleHtml(o.title), metaHtml(mx.perTxt, o)) + lapTable(mx, true) + '<div class="pr-note">' + esc(LR_NOTE) + '</div>' + signsHtml(info.signers, o, info.settings); }
         const x = anCalc(AN.thn), nA = Math.max(1, x.aktif.length);
         const ring = { head: [{ h: 'Uraian' }, { h: 'Nilai', n: 1 }], rows: [['Total pendapatan', x.A], ['Total pengeluaran', x.B], ['Laba operasional', x.op], ['Margin operasional', pct(x.op, x.A)], ['Laba bersih (termasuk hutang & piutang)', x.bersih], ['Rata-rata laba operasional per bulan', Math.round(x.op / nA)], ['Rasio pengeluaran terhadap pendapatan', pct(x.B, x.A)], ['Bulan terbaik', x.best ? blnLabel(x.best.ym) + ' (' + rp(x.best.op) + ')' : '-'], ['Bulan terendah', x.worst ? blnLabel(x.worst.ym) + ' (' + rp(x.worst.op) + ')' : '-']].map(r => ({ c: r })) };
         const sh = [shareTable('Sub jenis pendapatan terbesar', x.sPd, lbl.jp, x.A), shareTable('Sub jenis pengeluaran terbesar', x.sPg, lbl.jk, x.B), shareTable('Komposisi pendapatan per jenis tarif', x.sTarif, lbl.tarif, x.A)];
