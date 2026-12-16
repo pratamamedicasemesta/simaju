@@ -507,7 +507,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 11, NEED_CODE_REV = 4;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 12, NEED_CODE_REV = 5;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -543,18 +543,19 @@
     del: k => { try { sessionStorage.removeItem(k); } catch (e) {} }
   };
   const state = { token: store.get('SIMAJU_TOKEN'), me: null, route: 'dashboard', draft: null, from: '' };
-  const emptyD = () => ({ kategori: [], jpendapatan: [], jpengeluaran: [], tarif: [], penyimpanan: [], pihak: [], pendapatan: [], pengeluaran: [], hutang: [], piutang: [], cicilan: [], users: [], pegawai: [], settings: {}, dataDari: '' });
+  const emptyD = () => ({ kategori: [], jpendapatan: [], jpengeluaran: [], tarif: [], penyimpanan: [], pihak: [], pendapatan: [], pengeluaran: [], hutang: [], piutang: [], cicilan: [], rab: [], users: [], pegawai: [], settings: {}, dataDari: '' });
   const D = emptyD();
   const RANGE_DK = ['pendapatan', 'pengeluaran'];
   const isAdmin = () => !!state.me && state.me.role === 'Admin';
 
   /* ====================== HAK AKSES (cermin server; server tetap yang memutuskan) ====================== */
-  const MENU_FLAGS = { Pendapatan: 'LICED', Pengeluaran: 'LICED', Hutang: 'LICED', Piutang: 'LICED', LabaRugi: 'LC', Analisis: 'LC', Pengorganisasian: 'LC', Keuangan: 'LICED', Pihak: 'LICED' };
+  const MENU_FLAGS = { Pendapatan: 'LICED', Pengeluaran: 'LICED', Hutang: 'LICED', Piutang: 'LICED', LabaRugi: 'LC', Analisis: 'LC', Pengorganisasian: 'LC', Keuangan: 'LICED', Pihak: 'LICED', RAB: 'LIC', Realisasi: 'LC' };
   const MENU_NAMA = {
     Pendapatan: 'F.01 Pendapatan (Input, Database, Laporan)', Pengeluaran: 'F.02 Pengeluaran (Input, Database, Laporan, nota)',
     Hutang: 'F.03 Hutang (Ubah = juga mencatat cicilan)', Piutang: 'F.04 Piutang (Ubah = juga mencatat cicilan)',
     LabaRugi: 'Laporan Laba Rugi', Analisis: 'Analisis Keuntungan', Pengorganisasian: 'Pengorganisasian (telusur data per kode)',
-    Keuangan: 'Master Keuangan (F.01 - F.05, Penyimpanan)', Pihak: 'Master Pihak Ketiga (supplier, penghutang)'
+    Keuangan: 'Master Keuangan (F.01 - F.05, Penyimpanan)', Pihak: 'Master Pihak Ketiga (supplier, penghutang)',
+    RAB: 'RAB / Rencana Anggaran (Tambah = input & revisi)', Realisasi: 'Laporan Realisasi (RAB vs pendapatan / pengeluaran)'
   };
   const FLAG_NAMA = { L: 'Lihat', I: 'Tambah', C: 'Cetak', E: 'Ubah', D: 'Hapus' };
   const FLAG_URUT = ['L', 'I', 'C', 'E', 'D'];
@@ -1140,18 +1141,19 @@
   }
 
   /* ====================== NAVIGASI ====================== */
-  const ICON = { dashboard: '📊', org: '🏛️', keu: '🧮', pihak: '🤝', akun: '👥', log: '🛡️', pengaturan: '⚙️', db: '🗃️', lap: '📑', lr: '⚖️', an: '📈' };
+  const ICON = { dashboard: '📊', org: '🏛️', keu: '🧮', pihak: '🤝', akun: '👥', log: '🛡️', pengaturan: '⚙️', db: '🗃️', lap: '📑', lr: '⚖️', an: '📈', rab: '🎯', rl: '📐' };
   function navHtml() {
     const sec = t => '<div class="nav-sec">' + esc(t) + '</div>';
     const item = (r, i, t) => '<button class="nav-item' + (state.route === r ? ' active' : '') + '" data-go="' + r + '"><span class="nav-ico">' + i + '</span><span>' + esc(t) + '</span></button>';
     let h = sec('Ringkasan') + item('dashboard', ICON.dashboard, 'Dashboard'), any = false;
     const grp = (title, list) => { if (list.length) { h += sec(title) + list.join(''); any = true; } };
     const ks = Object.keys(TY);
-    grp('Input', ks.filter(k => routeAllowed('in:' + k)).map(k => item('in:' + k, TY[k].ico, TY[k].judul)));
+    grp('Input', ks.filter(k => routeAllowed('in:' + k)).map(k => item('in:' + k, TY[k].ico, TY[k].judul)).concat(routeAllowed('rab') ? [item('rab', ICON.rab, 'RAB')] : []));
     grp('Database', ks.filter(k => routeAllowed('db:' + k)).map(k => item('db:' + k, ICON.db, TY[k].judul)));
     grp('Laporan', ks.filter(k => routeAllowed('lp:' + k)).map(k => item('lp:' + k, ICON.lap, TY[k].judul))
       .concat(routeAllowed('lp:lr') ? [item('lp:lr', ICON.lr, 'Laba Rugi')] : [])
-      .concat(routeAllowed('lp:an') ? [item('lp:an', ICON.an, 'Analisis Keuntungan')] : []));
+      .concat(routeAllowed('lp:an') ? [item('lp:an', ICON.an, 'Analisis Keuntungan')] : [])
+      .concat(routeAllowed('lp:rl') ? [item('lp:rl', ICON.rl, 'Realisasi')] : []));
     grp('Modul', [['org', ICON.org, 'Pengorganisasian'], ['m:keu', ICON.keu, 'Keuangan'], ['m:pihak', ICON.pihak, 'Pihak Ketiga']].filter(x => routeAllowed(x[0])).map(x => item(x[0], x[1], x[2])));
     if (isAdmin()) h += sec('Sistem') + item('akun', ICON.akun, 'Manajemen Akun') + item('log', ICON.log, 'Log Histori') + item('pengaturan', ICON.pengaturan, 'Pengaturan');
     if (!isAdmin() && !any) h += '<div class="muted" style="padding:6px 14px;font-size:12.5px">Belum ada menu yang diaktifkan. Hubungi Admin.</div>';
@@ -1166,6 +1168,8 @@
     if (r.indexOf('db:') === 0) return !!TY[k] && menuOk(TY[k].t, 'L');
     if (r === 'lp:lr') return menuOk('LabaRugi', 'L');
     if (r === 'lp:an') return menuOk('Analisis', 'L');
+    if (r === 'lp:rl') return menuOk('Realisasi', 'L');
+    if (r === 'rab') return menuOk('RAB', 'L');
     if (r.indexOf('lp:') === 0) return !!TY[k] && menuOk(TY[k].t, 'L');
     if (r === 'org') return menuOk('Pengorganisasian', 'L');
     if (r === 'm:keu') return menuOk('Keuangan', 'L');
@@ -1186,6 +1190,8 @@
     if (r.indexOf('in:') === 0) return ['Input ' + ty.judul, 'Catat ' + ty.judul.toLowerCase() + ' per tanggal; tambah baris sesuai kebutuhan'];
     if (r.indexOf('db:') === 0) return ['Database ' + ty.judul, 'Seluruh data ' + ty.judul.toLowerCase() + (k === 'htg' || k === 'ptg' ? ' beserta status dan cicilan' : '')];
     if (r === 'lp:lr') return ['Laporan Laba Rugi', 'Bulanan: pendapatan, pengeluaran, hutang dan piutang'];
+    if (r === 'rab') return ['RAB (Rencana Anggaran)', 'Target pendapatan dan anggaran pengeluaran setahun; setiap simpan menjadi revisi baru'];
+    if (r === 'lp:rl') return ['Laporan Realisasi', 'Capaian target pendapatan dan penyerapan anggaran pengeluaran terhadap RAB'];
     if (r === 'lp:an') return ['Analisis Keuntungan', 'Tren laba per bulan, margin, dan komposisi pendapatan / pengeluaran'];
     if (r.indexOf('lp:') === 0) return ['Laporan ' + ty.judul, 'Rekap ' + ty.judul.toLowerCase() + ' harian, bulanan, tahunan, atau rentang tanggal'];
     if (r === 'org') return ['Pengorganisasian', 'Telusuri data keuangan per kode F.01 sampai F.05'];
@@ -1206,6 +1212,8 @@
     else if (r.indexOf('db:') === 0) renderDb(r.slice(3));
     else if (r === 'lp:lr') renderLR();
     else if (r === 'lp:an') renderAnalisis();
+    else if (r === 'lp:rl') renderRL();
+    else if (r === 'rab') renderRAB();
     else if (r === 'lp:htg' || r === 'lp:ptg') renderLapHP(r.slice(3));
     else if (r.indexOf('lp:') === 0) renderLap(r.slice(3));
     else if (r === 'org') renderOrg();
@@ -2130,6 +2138,165 @@
     });
   }
 
+
+  /* ====================== RAB (RENCANA ANGGARAN) — Rev 12 ====================== */
+  // Satu revisi = sekumpulan baris (tahun, revisi, kode sub jenis, nominal). Revisi terbaru = RAB yang berlaku.
+  function rabRevs(thn) {
+    const g = {};
+    D.rab.filter(r => r.tahun === thn).forEach(r => {
+      const x = g[r.revisi] || (g[r.revisi] = { rev: +r.revisi, catatan: r.catatan, oleh: r.dibuat_oleh, pada: r.dibuat_pada, pdp: 0, pgl: 0, map: {} });
+      x.map[r.kode] = (x.map[r.kode] || 0) + rpNum(r.nominal);
+      x[r.kode.indexOf('F.01.') === 0 ? 'pdp' : 'pgl'] += rpNum(r.nominal);
+    });
+    return Object.keys(g).map(k => g[k]).sort((a, b) => a.rev - b.rev);
+  }
+  const rabAkhir = thn => { const L = rabRevs(thn); return L.length ? L[L.length - 1] : null; };
+  const revTxt = rv => rv ? (rv.rev ? 'Revisi ke-' + rv.rev : 'RAB awal') : 'Belum ada RAB';
+  const RB = { thn: today().slice(0, 4) };
+  const RAB_ROOT = [['F.01', 'jpendapatan', 'TARGET PENDAPATAN'], ['F.02', 'jpengeluaran', 'ANGGARAN PENGELUARAN']];
+  function renderRAB() {
+    const rv = rabAkhir(RB.thn), revs = rabRevs(RB.thn), canI = menuOk('RAB', 'I'), map = rv ? rv.map : {};
+    const sec = (root, dk, title) => {
+      let h = '<tr class="lk-sec"><td colspan="3"><strong>' + esc(root + ' · ' + title) + '</strong></td><td class="num"><strong id="rbT_' + root.replace('.', '') + '">-</strong></td></tr>';
+      jenisList(D[dk], root).forEach(j => {
+        const subs = subList(D[dk], j.kode); if (!subs.length) return;
+        h += '<tr class="lk-jen"><td class="kd">' + esc(j.kode) + '</td><td colspan="2"><strong>' + esc(j.nama) + '</strong></td><td class="num" data-jt="' + esc(j.kode) + '">-</td></tr>';
+        subs.forEach(x => {
+          const v = map[x.kode] || 0;
+          h += '<tr><td class="kd">' + esc(x.kode) + '</td><td>' + esc(x.nama) + '</td><td class="num muted">' + (v ? esc(fmtNum(v)) : '-') + '</td><td class="num">' +
+            (canI ? '<input class="form-control rp rb-in" data-kode="' + esc(x.kode) + '" data-j="' + esc(j.kode) + '" data-r="' + root + '" inputmode="numeric" autocomplete="off" placeholder="0" value="' + (v ? esc(fmtNum(v)) : '') + '" style="min-width:150px;text-align:right">' : esc(v ? fmtNum(v) : '-')) + '</td></tr>';
+        });
+      });
+      return h;
+    };
+    $('#view').innerHTML =
+      '<div class="panel"><div class="panel-head"><h4>🎯 RAB Tahun ' + esc(RB.thn) + '</h4><div class="btn-row">' +
+      (menuOk('RAB', 'C') && rv ? '<button class="btn btn-outline btn-sm" id="rbCsv">⬇️ CSV</button><button class="btn btn-primary btn-sm" id="rbPrint">🖨️ Cetak</button>' : '') +
+      (routeAllowed('lp:rl') ? '<button class="btn btn-outline btn-sm" data-go="lp:rl">📐 Realisasi</button>' : '') + '</div></div><div class="panel-body">' +
+      '<div class="filters">' + fltSel('rb_thn', 'Tahun anggaran', yearOpts(), RB.thn, null) + '</div>' +
+      '<div class="note-box" style="margin-bottom:12px">' + (rv ? '<b>' + esc(revTxt(rv)) + '</b> berlaku sejak ' + esc(rv.pada) + ' oleh ' + esc(rv.oleh) + (rv.catatan ? ' · ' + esc(rv.catatan) : '') + '.' : 'Belum ada RAB untuk tahun ' + esc(RB.thn) + '.') +
+      (canI ? ' Isi nominal per sub jenis untuk <b>satu tahun</b>. Menyimpan membuat <b>' + (rv ? 'revisi ke-' + (rv.rev + 1) : 'RAB awal') + '</b>; revisi lama tetap tersimpan di riwayat.' : '') + '</div>' +
+      '<form id="frmRab" novalidate><div class="table-responsive"><table class="t tidy lk-tbl"><thead><tr><th class="kd">Kode</th><th>Uraian</th><th class="num">Berlaku saat ini</th><th class="num">' + (canI ? 'Nominal 1 Tahun (Rp)' : 'Nominal') + '</th></tr></thead><tbody>' +
+      RAB_ROOT.map(x => sec(x[0], x[1], x[2])).join('') + '</tbody></table></div>' +
+      (canI ? '<div class="form-grid" style="margin-top:12px"><div class="fg full"><label for="rb_cat">Catatan / alasan ' + (rv ? 'revisi' : 'penyusunan') + (rv ? ' *' : '') + '</label><input id="rb_cat" class="form-control" maxlength="300" autocomplete="off" placeholder="' + (rv ? 'mis. Penyesuaian target BPJS semester 2' : 'mis. RAB awal tahun ' + esc(RB.thn)) + '"></div></div>' +
+        '<div class="form-actions"><button type="submit" class="btn btn-primary">💾 Simpan ' + (rv ? 'sebagai Revisi ke-' + (rv.rev + 1) : 'RAB Awal') + '</button></div>' : '') + '</form></div></div>' +
+      '<div class="panel"><div class="panel-head"><h4>🕘 Riwayat Revisi RAB ' + esc(RB.thn) + '</h4></div><div class="panel-body"><div class="table-responsive"><table class="t tidy"><thead><tr><th>Revisi</th><th>Disimpan</th><th>Oleh</th><th>Catatan</th><th class="num">Target Pendapatan</th><th class="num">Anggaran Pengeluaran</th><th class="act">Aksi</th></tr></thead><tbody>' +
+      (revs.length ? revs.slice().reverse().map(x => '<tr><td>' + badge(revTxt(x), x === rv ? 'green' : 'gray') + (x === rv ? ' <small class="muted">berlaku</small>' : '') + '</td><td>' + esc(x.pada) + '</td><td>' + esc(x.oleh) + '</td><td>' + esc(x.catatan || '-') + '</td><td class="num">' + esc(rp(x.pdp)) + '</td><td class="num">' + esc(rp(x.pgl)) + '</td><td class="act"><button type="button" class="btn btn-outline btn-sm" data-rbv="' + x.rev + '">👁️ Lihat</button></td></tr>').join('')
+        : '<tr><td colspan="7" class="muted">Belum ada riwayat.</td></tr>') + '</tbody></table></div></div></div>';
+    $('#rb_thn').addEventListener('change', e => { RB.thn = e.target.value; renderRAB(); });
+    $$('[data-rbv]').forEach(b => b.addEventListener('click', () => rabLihat(RB.thn, +b.dataset.rbv)));
+    if ($('#rbCsv')) $('#rbCsv').addEventListener('click', rabCsv);
+    if ($('#rbPrint')) $('#rbPrint').addEventListener('click', rabPrint);
+    const form = $('#frmRab'), tot = () => {
+      const t = {}; $$('.rb-in', form).forEach(el => { const v = rpNum(el.value); t[el.dataset.j] = (t[el.dataset.j] || 0) + v; t[el.dataset.r] = (t[el.dataset.r] || 0) + v; });
+      if (!canI) RAB_ROOT.forEach(x => jenisList(D[x[1]], x[0]).forEach(j => subList(D[x[1]], j.kode).forEach(sb => { const v = map[sb.kode] || 0; t[j.kode] = (t[j.kode] || 0) + v; t[x[0]] = (t[x[0]] || 0) + v; })));
+      $$('[data-jt]', form).forEach(td => { td.textContent = t[td.dataset.jt] ? fmtNum(t[td.dataset.jt]) : '-'; });
+      RAB_ROOT.forEach(x => { $('#rbT_' + x[0].replace('.', '')).textContent = rp(t[x[0]] || 0); });
+    };
+    wireRp(form); form._onRp = tot; tot();
+    if (!canI) return;
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const lines = $$('.rb-in', form).map(el => ({ kode: el.dataset.kode, nominal: el.value.trim() === '' ? '' : String(rpNum(el.value)) })).filter(x => rpNum(x.nominal) > 0);
+      const cat = $('#rb_cat').value.trim();
+      if (!lines.length) { Swal.fire('Belum ada isian', 'Isi minimal satu nominal anggaran.', 'warning'); return; }
+      if (rv && !cat) { Swal.fire('Catatan revisi', 'Tulis alasan revisi agar riwayatnya jelas.', 'warning'); return; }
+      if (rv && lines.every(x => map[x.kode] === rpNum(x.nominal)) && lines.length === Object.keys(map).length) { Swal.fire('Tidak ada perubahan', 'Nominal sama dengan RAB yang berlaku.', 'info'); return; }
+      const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+      try { const res = await call('saveRAB', RB.thn, lines, cat); applyData(res.data); toast((res.revisi ? 'Revisi ke-' + res.revisi : 'RAB awal') + ' tersimpan'); renderRAB(); }
+      catch (err) { showErr(err); btn.disabled = false; }
+    });
+  }
+  function rabModel(thn, rev) {
+    const revs = rabRevs(thn), x = rev == null ? revs[revs.length - 1] : revs.find(r => r.rev === rev), prev = x ? revs.filter(r => r.rev < x.rev).pop() : null;
+    const m = { head: [{ h: 'No' }, { h: 'Kode' }, { h: 'Uraian' }].concat(prev ? [{ h: revTxt(prev), n: 1 }] : []).concat([{ h: x ? revTxt(x) : 'Nominal', n: 1 }]).concat(prev ? [{ h: 'Selisih', n: 1 }] : []), rows: [], rv: x, prev: prev };
+    if (!x) return m;
+    const row = (cls, no, kode, nama, a, b) => ({ cls: cls, c: [no, kode, nama].concat(prev ? [a] : []).concat([b]).concat(prev ? [b - a] : []) });
+    RAB_ROOT.forEach((rt, i) => {
+      const pm = prev ? prev.map : {}; let A = 0, B = 0; const tmp = [];
+      jenisList(D[rt[1]], rt[0]).forEach((j, ji) => {
+        const subs = subList(D[rt[1]], j.kode).filter(sb => x.map[sb.kode] || pm[sb.kode]); if (!subs.length) return;
+        const a = subs.reduce((t, sb) => t + (pm[sb.kode] || 0), 0), b = subs.reduce((t, sb) => t + (x.map[sb.kode] || 0), 0); A += a; B += b;
+        tmp.push(row('jen', String(ji + 1), j.kode, j.nama, a, b));
+        subs.forEach((sb, si) => tmp.push(row('sub', (ji + 1) + '.' + (si + 1), sb.kode, sb.nama, pm[sb.kode] || 0, x.map[sb.kode] || 0)));
+      });
+      m.rows.push(row('sec', letter(i), rt[0], rt[2], A, B)); m.rows = m.rows.concat(tmp);
+    });
+    return m;
+  }
+  function rabLihat(thn, rev) {
+    const m = rabModel(thn, rev);
+    openModal('RAB ' + thn + ' · ' + revTxt(m.rv), '<div class="muted" style="margin-bottom:8px">Disimpan ' + esc(m.rv.pada) + ' oleh ' + esc(m.rv.oleh) + (m.rv.catatan ? ' · ' + esc(m.rv.catatan) : '') + (m.prev ? '. Dibandingkan dengan ' + esc(revTxt(m.prev)) + '.' : '.') + '</div>' + lapTable(m), 'rk-wide');
+  }
+  function rabCsv() { call('getPrintInfo', 'RAB', 'CSV RAB ' + RB.thn).then(() => { const m = rabModel(RB.thn); downloadCsv('rab-' + RB.thn + '-rev' + m.rv.rev, m.head.map(h => h.h), lapCsvRows(m)); }, showErr); }
+  function rabPrint() {
+    openPrintDlg({
+      scope: 'RAB', orient: 'portrait', title: 'RENCANA ANGGARAN TAHUN ' + RB.thn, ket: () => 'RAB ' + RB.thn + ' ' + revTxt(rabAkhir(RB.thn)),
+      build: (info, o) => { const m = rabModel(RB.thn); return kopHtml(info.settings, titleHtml(o.title), metaHtml(revTxt(m.rv) + ' · disimpan ' + m.rv.pada + (m.rv.catatan ? ' · ' + m.rv.catatan : ''), o)) + lapTable(m, true) + signsHtml(info.signers, o, info.settings); }
+    });
+  }
+
+  /* ====================== LAPORAN REALISASI (RAB vs realisasi) — Rev 12 ====================== */
+  // Pendapatan: target (RAB) vs pendapatan per bulan. Pengeluaran: anggaran (RAB) vs pengeluaran per bulan (semua pengeluaran, termasuk pembayaran hutang).
+  const RL = { k: 'pdp', thn: today().slice(0, 4), bln: +today().slice(5, 7), mode: 'ringkas', nol: false };
+  function rlModel() {
+    const pdp = RL.k === 'pdp', root = pdp ? 'F.01' : 'F.02', dk = pdp ? 'jpendapatan' : 'jpengeluaran', rv = rabAkhir(RL.thn), T = rv ? rv.map : {};
+    const bl = RL.mode === 'ringkas' ? RL.bln : 12, bn = BULAN[RL.bln - 1];
+    const rows = inRange(live(pdp ? 'pendapatan' : 'pengeluaran'), RL.thn + '-01-01', lastDay(RL.thn + '-' + pad(bl))).filter(r => !r._pend);
+    const R = {}; rows.forEach(r => { const o = R[r.kode_sub] || (R[r.kode_sub] = new Array(13).fill(0)); o[+r.tanggal.slice(5, 7)] += rpNum(r.nominal); });
+    const L = pdp ? { t: 'Target 1 Tahun', s: 'Sisa Target', c: 'Capaian' } : { t: 'Anggaran 1 Tahun', s: 'Sisa Anggaran', c: 'Penyerapan' };
+    const ring = RL.mode === 'ringkas';
+    const head = [{ h: 'No' }, { h: 'Kode' }, { h: 'Uraian' }, { h: L.t, n: 1 }].concat(ring ? [{ h: 'Realisasi ' + bn, n: 1 }, { h: 'Realisasi s.d. ' + bn, n: 1 }] : BULAN.map(b => ({ h: b.slice(0, 3), n: 1 })).concat([{ h: 'Total', n: 1 }])).concat([{ h: L.s, n: 1 }, { h: L.c + ' (%)', n: 1 }]);
+    const m = { head: head, rows: [], L: L, rv: rv, mtx: !ring, mtxOk: true };
+    const vec = codes => { const v = new Array(13).fill(0); codes.forEach(c => (R[c] || []).forEach((n, i) => { v[i] += n; })); return v; };
+    const line = (cls, no, kode, nama, t, v) => { const sd = v.slice(1, bl + 1).reduce((a, b) => a + b, 0); return { cls: cls, t: t, sd: sd, c: [no, kode, nama, t].concat(ring ? [v[RL.bln], sd] : v.slice(1, 13).concat([sd])).concat([t - sd, t ? pct(sd, t) : '-']) }; };
+    let TT = 0; const all = [];
+    jenisList(D[dk], root).forEach((j, ji) => {
+      const subs = subList(D[dk], j.kode).filter(sb => RL.nol || T[sb.kode] || (R[sb.kode] && R[sb.kode].some(n => n)));
+      if (!subs.length) return;
+      const tj = subs.reduce((a, sb) => a + (T[sb.kode] || 0), 0); TT += tj;
+      m.rows.push(line('jen', letter(m.rows.filter(r => r.cls === 'jen').length), j.kode, j.nama, tj, vec(subs.map(sb => sb.kode))));
+      subs.forEach((sb, si) => { all.push(sb.kode); m.rows.push(line('sub', String(si + 1), sb.kode, sb.nama, T[sb.kode] || 0, vec([sb.kode]))); });
+    });
+    Object.keys(R).filter(c => all.indexOf(c) < 0 && R[c].some(n => n)).sort(natCmp).forEach(c => { all.push(c); m.rows.push(line('sub', '', c, c + ' (kode tidak ada di master)', T[c] || 0, vec([c]))); });
+    const tot = line('tot', '', '', 'TOTAL ' + (pdp ? 'PENDAPATAN' : 'PENGELUARAN'), TT, vec(all)); m.rows.push(tot); m.tot = tot;
+    m.perTxt = 'Tahun ' + RL.thn + (ring ? ' · s.d. ' + bn : ' · Januari - Desember') + ' · ' + (rv ? 'RAB ' + revTxt(rv) : 'RAB belum dibuat');
+    return m;
+  }
+  function renderRL() {
+    $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>📐 Laporan Realisasi</h4><div class="btn-row">' +
+      (menuOk('Realisasi', 'C') ? '<button class="btn btn-outline btn-sm" id="rlCsv">⬇️ CSV</button><button class="btn btn-primary btn-sm" id="rlPrint">🖨️ Cetak</button>' : '') +
+      (routeAllowed('rab') ? '<button class="btn btn-outline btn-sm" data-go="rab">🎯 RAB</button>' : '') + '</div></div><div class="panel-body"><div class="filters">' +
+      fltSel('rl_k', 'Realisasi', [{ v: 'pdp', l: 'Realisasi Pendapatan (target)' }, { v: 'pgl', l: 'Realisasi Anggaran (pengeluaran)' }], RL.k, null) +
+      fltSel('rl_mode', 'Tampilan', [{ v: 'ringkas', l: 'Bulan ini & s.d. bulan ini' }, { v: 'bulanan', l: 'Rincian per bulan (Jan - Des)' }], RL.mode, null) +
+      fltSel('rl_thn', 'Tahun', yearOpts(), RL.thn, null) +
+      (RL.mode === 'ringkas' ? fltSel('rl_bln', 'Bulan', BULAN.map((b, i) => ({ v: String(i + 1), l: b })), String(RL.bln), null) : '') +
+      '<div class="fg"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="rl_nol"' + (RL.nol ? ' checked' : '') + '> Tampilkan semua sub jenis (termasuk tanpa anggaran)</label></div>' +
+      '</div><div id="lapBody"></div></div></div>';
+    const re = () => { ensureRange(RL.thn + '-01-01').then(renderRLBody, showErr); renderRLBody(); };
+    $('#rl_k').addEventListener('change', e => { RL.k = e.target.value; renderRLBody(); });
+    $('#rl_mode').addEventListener('change', e => { RL.mode = e.target.value; renderRL(); });
+    $('#rl_thn').addEventListener('change', e => { RL.thn = e.target.value; re(); });
+    if ($('#rl_bln')) $('#rl_bln').addEventListener('change', e => { RL.bln = +e.target.value; renderRLBody(); });
+    $('#rl_nol').addEventListener('change', e => { RL.nol = e.target.checked; renderRLBody(); });
+    if ($('#rlCsv')) $('#rlCsv').addEventListener('click', () => call('getPrintInfo', 'Realisasi', 'CSV realisasi ' + RL.k + ' ' + RL.thn).then(() => { const m = rlModel(); downloadCsv('realisasi-' + (RL.k === 'pdp' ? 'pendapatan' : 'anggaran') + '-' + RL.thn, m.head.map(h => h.h), lapCsvRows(m)); }, showErr));
+    if ($('#rlPrint')) $('#rlPrint').addEventListener('click', () => openPrintDlg({
+      scope: 'Realisasi', orient: RL.mode === 'ringkas' ? 'portrait' : 'landscape', title: RL.k === 'pdp' ? 'LAPORAN REALISASI PENDAPATAN' : 'LAPORAN REALISASI ANGGARAN', ket: () => rlModel().perTxt,
+      build: (info, o) => { const m = rlModel(); return kopHtml(info.settings, titleHtml(o.title), metaHtml(m.perTxt, o)) + lapTable(m, true) + '<div class="pr-note">' + esc(RL_NOTE) + '</div>' + signsHtml(info.signers, o, info.settings); }
+    }));
+    re();
+  }
+  const RL_NOTE = 'Sisa = nominal RAB 1 tahun dikurangi realisasi s.d. bulan terpilih (minus berarti melampaui RAB). Capaian / Penyerapan = realisasi s.d. bulan ÷ RAB 1 tahun. RAB yang dipakai adalah revisi terakhir tahun itu. Realisasi pengeluaran = semua pengeluaran yang dicatat (termasuk pembayaran hutang).';
+  function renderRLBody() {
+    const box = $('#lapBody'); if (!box) return;
+    const m = rlModel(), t = m.tot, pdp = RL.k === 'pdp';
+    box.innerHTML = '<div class="lk-title">' + (pdp ? 'LAPORAN REALISASI PENDAPATAN' : 'LAPORAN REALISASI ANGGARAN') + '</div><div class="muted" style="text-align:center;margin-bottom:10px">' + esc(m.perTxt) + '</div>' +
+      (m.rv ? '' : '<div class="note-box" style="margin-bottom:10px">⚠️ RAB tahun ' + esc(RL.thn) + ' belum dibuat, jadi kolom ' + esc(m.L.t) + ' bernilai 0. Isi lewat menu Input › RAB.</div>') +
+      '<div class="kpi-grid k4">' + [[m.L.t, rp(t.t), ''], ['Realisasi s.d. ' + (RL.mode === 'ringkas' ? BULAN[RL.bln - 1] : 'Desember'), rp(t.sd), 'g'], [m.L.c, t.t ? pct(t.sd, t.t) : '-', pdp ? (t.sd >= t.t && t.t ? 'g' : 'a') : (t.sd > t.t && t.t ? 'r' : 'g')], [m.L.s, rp(t.t - t.sd), t.t - t.sd < 0 ? (pdp ? 'g' : 'r') : 'a']]
+        .map(k => '<div class="kpi ' + k[2] + '"><span>' + esc(k[0]) + '</span><h4>' + esc(k[1]) + '</h4></div>').join('') + '</div>' +
+      lapTable(m) + '<div class="note-box">' + esc(RL_NOTE) + '</div>';
+  }
+
   /* ====================== ANALISIS KEUNTUNGAN ====================== */
   const AN = { thn: today().slice(0, 4), bln: today().slice(0, 7), mode: 'thn' };
   function anMtx() {
@@ -2313,7 +2480,7 @@
     const rows = D.users.slice().sort((a, b) => (ru(a.role) - ru(b.role)) || a.username.localeCompare(b.username)).map(u => {
       const self = state.me && u.username === state.me.username;
       return '<tr><td class="kd"><strong>' + esc(u.username) + '</strong>' + (self ? ' ' + badge('Anda', 'blue') : '') + '</td><td>' + esc(u.nama) + '</td><td>' +
-        badge(u.role, u.role === 'Admin' ? 'purple' : (u.role === 'Staf' ? 'blue' : (u.role === 'Unit' ? 'green' : 'gray'))) + '</td><td>' + esc(u.nik || '-') + '</td><td>' + esc(u.jabatan || '-') + '</td><td>' + esc(u.no_hp || '-') + '</td><td>' +
+        badge(u.role, u.role === 'Admin' ? 'purple' : (u.role === 'Staf' ? 'blue' : (u.role === 'Unit' ? 'green' : 'gray'))) + '</td><td>' + esc(u.nik || '-') + '</td><td>' + esc(u.nik_ktp || '-') + '</td><td>' + esc(u.jabatan || '-') + '</td><td>' + esc(u.no_hp || '-') + '</td><td>' +
         (u.ttd ? '<img class="ttd-thumb" alt="TTD" src="' + esc(u.ttd) + '">' : '<span class="muted">-</span>') + '</td><td>' + aksesBadge(u) + '</td><td class="act"><div class="btn-row">' +
         (u.role !== 'Admin' ? icBtn('akses', esc(u.username), '🔑', 'Atur Akses') : '') +
         icBtn('u-edit', esc(u.username), '✏️', 'Ubah') +
@@ -2321,7 +2488,7 @@
     }).join('');
     $('#view').innerHTML =
       '<div class="panel"><div class="panel-head"><h4>👥 Pengguna Sistem</h4><button class="btn btn-primary btn-sm" data-act="u-add">+ Tambah Pengguna</button></div>' +
-      '<div class="panel-body"><div class="table-responsive"><table class="t tidy"><thead><tr><th class="kd">Username</th><th>Nama</th><th>Role</th><th>NIK Karyawan</th><th>Jabatan</th><th>No. HP</th><th>TTD</th><th>Akses</th><th class="act">Aksi</th></tr></thead><tbody>' +
+      '<div class="panel-body"><div class="table-responsive"><table class="t tidy"><thead><tr><th class="kd">Username</th><th>Nama</th><th>Role</th><th>NIK Karyawan</th><th>NIK KTP</th><th>Jabatan</th><th>No. HP</th><th>TTD</th><th>Akses</th><th class="act">Aksi</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="9" class="empty">Belum ada pengguna.</td></tr>') + '</tbody></table></div></div></div>' +
       '<div class="panel"><div class="panel-head"><h4>🔐 Hak Akses Role</h4></div><div class="panel-body"><div class="legend">' +
       '<div>' + badge('Admin', 'purple') + ' Akses penuh: semua data, master, Pengaturan, Log Histori, dan Manajemen Akun.</div>' +
@@ -2343,6 +2510,7 @@
       '<div class="fg"><label for="u_pw">' + (u ? 'Password Baru (kosongkan bila tidak diganti)' : 'Password * (min. 6 karakter)') + '</label><input id="u_pw" type="password" class="form-control" autocomplete="new-password"' + (u ? '' : ' required') + '></div>' +
       '<div class="fg full"><label class="chk"><input type="checkbox" id="u_tl"' + (u && u.tanpa_login === 'Ya' ? ' checked' : '') + '> Tanpa login (hanya sebagai penanda tangan laporan, tidak bisa masuk aplikasi)</label></div>' +
       '<div class="fg"><label for="u_nik">NIK Karyawan</label><input id="u_nik" class="form-control" value="' + v('nik') + '" autocomplete="off"></div>' +
+      '<div class="fg"><label for="u_nik_ktp">NIK KTP</label><input id="u_nik_ktp" class="form-control" inputmode="numeric" maxlength="16" placeholder="16 digit" value="' + v('nik_ktp') + '" autocomplete="off"></div>' +
       '<div class="fg"><label for="u_jabatan">Jabatan</label><input id="u_jabatan" class="form-control" value="' + v('jabatan') + '" autocomplete="off"></div>' +
       '<div class="fg"><label for="u_hp">No. HP</label><input id="u_hp" class="form-control" inputmode="tel" value="' + v('no_hp') + '" autocomplete="off"></div>' +
       '<div class="fg full"><label for="u_ttd">Tanda Tangan (gambar PNG/JPG, otomatis diperkecil)</label><div class="ttd-box"><input type="file" id="u_ttd" accept="image/png,image/jpeg"><img id="u_ttdPrev" class="ttd-prev" alt="TTD"' + (ttd ? ' src="' + esc(ttd) + '"' : ' hidden') + '><button type="button" class="btn btn-outline btn-sm" id="u_ttdDel"' + (ttd ? '' : ' hidden') + '>Hapus TTD</button></div></div>' +
@@ -2356,11 +2524,12 @@
     $('#frmUser').addEventListener('submit', async e => {
       e.preventDefault();
       const rec = { username: $('#u_username').value.trim().toLowerCase(), nama: $('#u_nama').value.trim(), role: $('#u_role').value, password: $('#u_pw').value, tanpa_login: $('#u_tl').checked,
-        nik: $('#u_nik').value.trim(), jabatan: $('#u_jabatan').value.trim(), no_hp: $('#u_hp').value.trim() };
+        nik: $('#u_nik').value.trim(), nik_ktp: $('#u_nik_ktp').value.replace(/\s/g, ''), jabatan: $('#u_jabatan').value.trim(), no_hp: $('#u_hp').value.trim() };
       if (u) rec.username_lama = u.username;
       if (ttdChanged) rec.ttd = ttd;
       if (!rec.username || !rec.nama) { Swal.fire('Belum lengkap', 'Username dan Nama wajib diisi.', 'warning'); return; }
       if (rec.tanpa_login && rec.role === 'Admin') { Swal.fire('Tidak bisa', 'Akun Admin harus punya login.', 'warning'); return; }
+      if (rec.nik_ktp && !/^\d{16}$/.test(rec.nik_ktp)) { Swal.fire('NIK KTP tidak valid', 'NIK KTP harus 16 digit angka.', 'warning'); return; }
       const btn = e.target.querySelector('button[type=submit]');
       btn.disabled = true;
       try {
