@@ -507,7 +507,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 12, NEED_CODE_REV = 5;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 13, NEED_CODE_REV = 6;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -543,7 +543,7 @@
     del: k => { try { sessionStorage.removeItem(k); } catch (e) {} }
   };
   const state = { token: store.get('SIMAJU_TOKEN'), me: null, route: 'dashboard', draft: null, from: '' };
-  const emptyD = () => ({ kategori: [], jpendapatan: [], jpengeluaran: [], tarif: [], penyimpanan: [], pihak: [], pendapatan: [], pengeluaran: [], hutang: [], piutang: [], cicilan: [], rab: [], users: [], pegawai: [], settings: {}, dataDari: '' });
+  const emptyD = () => ({ kategori: [], jpendapatan: [], jpengeluaran: [], tarif: [], penyimpanan: [], pihak: [], pendapatan: [], pengeluaran: [], hutang: [], piutang: [], cicilan: [], rab: [], petugas: [], users: [], pegawai: [], settings: {}, dataDari: '' });
   const D = emptyD();
   const RANGE_DK = ['pendapatan', 'pengeluaran'];
   const isAdmin = () => !!state.me && state.me.role === 'Admin';
@@ -855,6 +855,11 @@
     return (ph === null ? '' : '<option value="">' + esc(ph || '— Pilih —') + '</option>') + opts.map(x => x.grp ? '<optgroup label="' + esc(x.grp) + '">' + x.items.map(o).join('') + '</optgroup>' : o(x)).join('');
   }
   const badge = (t, c) => '<span class="badge b-' + c + '">' + esc(t) + '</span>';
+  // Rev 13: shift & petugas input pendapatan
+  const SHIFT_OPTS = () => [{ v: 'Pagi', l: 'Pagi' }, { v: 'Siang', l: 'Siang' }];
+  const petugasList = () => (D.petugas && D.petugas.length ? D.petugas : D.users) || [];
+  const petugasNama = u => { const x = petugasList().find(p => p.username === u); return u ? (x ? x.nama : u) : '-'; };
+  const petugasOpts = it => { const L = petugasList().map(p => ({ v: p.username, l: p.nama + ' (' + p.username + ')' })); if (it && it.petugas && !L.some(o => o.v === it.petugas)) L.push({ v: it.petugas, l: it.petugas + ' (akun sudah dihapus)' }); return L; };
   const sisaOf = r => Math.max(0, rpNum(r.nominal) - rpNum(r.terbayar));
   // Rev 11: hutang kredit (tenor bulanan). Status cicilan bulan ym dihitung dari semua pembayaran hutang itu di bulan tsb (lewat Pengeluaran maupun manual).
   const TGL_OPTS = () => Array.from({ length: 31 }, (_, i) => ({ v: String(i + 1), l: 'Tgl ' + (i + 1) }));
@@ -955,6 +960,8 @@
         { n: 'kode_tarif', l: 'Jenis Tarif (otomatis dari sub jenis)', t: 'auto', req: 1 },
         { n: 'penyimpanan', l: 'Penyimpanan *', t: 'select', req: 1, opts: simpanOpts },
         { n: 'nominal', l: 'Nominal (Rp) *', t: 'rp', req: 1 },
+        { n: 'shift', l: 'Shift', t: 'select', opts: SHIFT_OPTS },
+        { n: 'petugas', l: 'Petugas', t: 'select', opts: petugasOpts },
         { n: 'keterangan', l: 'Keterangan', full: 1 }
       ]
     },
@@ -1290,7 +1297,9 @@
 
   /* ====================== INPUT (banyak baris + tombol "+ Tambah Baris") ====================== */
   const IN = {
-    pdp: { req: ['kode_jenis', 'kode_sub', 'kode_tarif', 'penyimpanan', 'nominal'], cols: [
+    pdp: { req: ['shift', 'petugas', 'kode_jenis', 'kode_sub', 'kode_tarif', 'penyimpanan', 'nominal'], cols: [
+      { n: 'shift', h: 'Shift *', t: 'sel', opts: SHIFT_OPTS, w: 100 },
+      { n: 'petugas', h: 'Petugas *', t: 'sel', opts: petugasOpts, w: 170 },
       { n: 'kode_jenis', h: 'Jenis Pelayanan *', t: 'sel', opts: jpJenisOpts, w: 220 },
       { n: 'kode_sub', h: 'Sub Jenis Keuangan *', t: 'sel', opts: it => jpSubOpts(it.kode_jenis), dep: 'kode_jenis', w: 230 },
       { n: 'kode_tarif', h: 'Jenis Tarif (otomatis)', t: 'auto', w: 190 },
@@ -1341,7 +1350,7 @@
     const ty = TY[k], cfg = IN[k];
     const dr = state.draft && state.draft.tbl === ty.t ? state.draft : null;
     state.draft = null;
-    const rows = dr ? dr.rows.map(r => { const o = Object.assign({}, r); if (o.kode_sub && !o.kode_jenis) o.kode_jenis = (by(D[k === 'pdp' ? 'jpendapatan' : 'jpengeluaran'], 'kode', o.kode_sub) || {}).kode_induk || ''; return o; }) : [{}];
+    const rows = dr ? dr.rows.map(r => { const o = Object.assign({}, r); if (o.kode_sub && !o.kode_jenis) o.kode_jenis = (by(D[k === 'pdp' ? 'jpendapatan' : 'jpengeluaran'], 'kode', o.kode_sub) || {}).kode_induk || ''; return o; }) : [k === 'pdp' ? { petugas: state.me.username } : {}];
     const tgl = dr ? dr.head.tanggal : (state.inTgl || today());
     $('#view').innerHTML =
       '<div class="panel"><div class="panel-head"><h4>' + ty.ico + ' Input ' + esc(ty.judul) + '</h4><div class="btn-row">' + (routeAllowed('db:' + k) ? '<button class="btn btn-outline btn-sm" data-go="db:' + k + '">🗃️ Database ' + esc(ty.judul) + '</button>' : '') + '</div></div><div class="panel-body">' +
@@ -1385,7 +1394,7 @@
       if ($$('#inBody tr').length >= MAX_BARIS) { Swal.fire('Batas baris', 'Maksimal ' + MAX_BARIS + ' baris sekali simpan.', 'info'); return; }
       const lastTr = $$('#inBody tr').pop(), prev = lastTr ? inRead(lastTr).o : {};
       // baris baru mewarisi pilihan jenis, tarif, dan penyimpanan dari baris sebelumnya agar input cepat
-      const it = {}; ['kode_jenis', 'penyimpanan'].forEach(f => { if (prev[f]) it[f] = prev[f]; });
+      const it = {}; ['kode_jenis', 'penyimpanan', 'shift', 'petugas'].forEach(f => { if (prev[f]) it[f] = prev[f]; });
       $('#inBody').insertAdjacentHTML('beforeend', inRowHtml(k, it, $$('#inBody tr').length));
       const nt = $$('#inBody tr').pop(); const first = nt && nt.querySelector('select,input'); if (first) first.focus();
     } else if (a === 'in-del') {
@@ -1401,7 +1410,7 @@
     const rows = [], files = [], errs = [];
     $$('#inBody tr').forEach((tr, i) => {
       const x = inRead(tr), o = x.o;
-      const kosong = !x.file && Object.keys(o).every(f => !o[f] || ['kode_jenis', 'kode_tarif', 'penyimpanan'].indexOf(f) > -1);
+      const kosong = !x.file && Object.keys(o).every(f => !o[f] || ['kode_jenis', 'kode_tarif', 'penyimpanan', 'shift', 'petugas'].indexOf(f) > -1);
       if (kosong) return;
       if (k === 'pdp' && o.kode_sub) { o.kode_tarif = tarifOfSub(o.kode_sub); if (!o.kode_tarif) { errs.push('Baris ' + (i + 1) + ': sub jenis ' + o.kode_sub + ' belum punya Jenis Tarif. Atur di Modul Keuangan, tab Jenis Pendapatan.'); return; } }
       const miss = cfg.req.filter(f => !o[f]).map(f => cfg.cols.find(c => c.n === f).h.replace(' *', ''));
@@ -1423,7 +1432,7 @@
 
   /* ====================== DATABASE ====================== */
   const DF = {};
-  const dfState = k => DF[k] || (DF[k] = { from: (k === 'pdp' || k === 'pgl') ? monthStart() : '', to: (k === 'pdp' || k === 'pgl') ? today() : '', jenis: '', pihak: '', status: '', simpan: '', q: '', page: 1 });
+  const dfState = k => DF[k] || (DF[k] = { from: (k === 'pdp' || k === 'pgl') ? monthStart() : '', to: (k === 'pdp' || k === 'pgl') ? today() : '', jenis: '', pihak: '', status: '', simpan: '', shift: '', petugas: '', q: '', page: 1 });
   const notaLink = r => r.nota_url ? '<a href="' + esc(r.nota_url) + '" target="_blank" rel="noopener" class="badge b-blue">📎 Nota</a>' : '<span class="muted">-</span>';
   const DBC = {
     pdp: [   // Rev 9: kolom No. Transaksi disembunyikan (permintaan klien)
@@ -1432,6 +1441,8 @@
       { h: 'Sub Jenis Keuangan', v: r => esc(lbl.jp(r.kode_sub)), c: r => lbl.jp(r.kode_sub) },
       { h: 'Jenis Tarif', v: r => esc(lbl.tarifN(r.kode_tarif)), c: r => lbl.tarif(r.kode_tarif) },
       { h: 'Penyimpanan', v: r => esc(lbl.simpan(r.penyimpanan)), c: r => lbl.simpan(r.penyimpanan) },
+      { h: 'Shift', v: r => esc(r.shift || '-'), c: r => r.shift },
+      { h: 'Petugas', v: r => esc(petugasNama(r.petugas)), c: r => petugasNama(r.petugas) },
       { h: 'Nominal', cls: 'num', v: r => '<strong>' + esc(rp(rpNum(r.nominal))) + '</strong>', c: r => rpNum(r.nominal) },
       { h: 'Keterangan', v: r => esc(r.keterangan || '-'), c: r => r.keterangan }],
     pgl: [
@@ -1474,7 +1485,7 @@
     const S = dfState(k), dk = DEFS[TY[k].t].dk, q = S.q.trim().toLowerCase(), pf = pihakField(k);
     return D[dk].filter(r => (!S.from || r.tanggal >= S.from) && (!S.to || r.tanggal <= S.to) &&
       (!S.jenis || r.kode_jenis === S.jenis || r.kode_sub === S.jenis) && (!S.pihak || r[pf] === S.pihak || (k === 'pgl' && r.supplier_hutang === S.pihak)) &&
-      (!S.simpan || r.penyimpanan === S.simpan) &&
+      (!S.simpan || r.penyimpanan === S.simpan) && (!S.shift || r.shift === S.shift) && (!S.petugas || r.petugas === S.petugas) &&
       (!S.status || (S.status === 'tempo' ? lewatTempo(r) : r.status === S.status)) &&
       (!q || DBC[k].map(c => String(c.c(r))).join(' ').toLowerCase().indexOf(q) > -1 || String(r.nominal).indexOf(q.replace(/[^\d]/g, '') || '~') > -1))
       .sort((a, b) => b.tanggal.localeCompare(a.tanggal) || String(b.id).localeCompare(String(a.id)));
@@ -1493,7 +1504,7 @@
       fltDate('df_from', 'Dari tanggal', S.from) + fltDate('df_to', 'Sampai tanggal', S.to) +
       (jenisOpts ? fltSel('df_jenis', k === 'pdp' ? 'Jenis / sub jenis pelayanan' : 'Jenis / sub jenis', jenisOpts, S.jenis, 'Semua') : '') +
       (pihakField(k) ? fltSel('df_pihak', k === 'ptg' ? 'Penghutang' : 'Supplier', pihakOpts(k === 'ptg' ? 'O.08' : ''), S.pihak, 'Semua') : '') +
-      (k === 'pdp' ? fltSel('df_simpan', 'Penyimpanan', simpanOpts(), S.simpan, 'Semua') : '') +
+      (k === 'pdp' ? fltSel('df_simpan', 'Penyimpanan', simpanOpts(), S.simpan, 'Semua') + fltSel('df_shift', 'Shift', SHIFT_OPTS(), S.shift, 'Semua') + fltSel('df_petugas', 'Petugas', petugasOpts(), S.petugas, 'Semua') : '') +
       (k === 'htg' || k === 'ptg' ? fltSel('df_status', 'Status', [{ v: 'Belum Lunas', l: 'Belum Lunas' }, { v: 'Lunas', l: 'Lunas' }, { v: 'tempo', l: 'Lewat jatuh tempo' }], S.status, 'Semua') : '') +
       '<div class="fg"><label for="df_q">Cari</label><input id="df_q" class="form-control" placeholder="Keterangan, nomor, nama…" value="' + esc(S.q) + '" autocomplete="off"></div>' +
       '<div class="fg"><label>&nbsp;</label><button class="btn btn-outline" data-act="df-reset" data-k="' + k + '">Atur ulang</button></div>' +
@@ -1505,7 +1516,7 @@
     };
     $('#df_from').addEventListener('change', e => upd('from', e.target.value));
     $('#df_to').addEventListener('change', e => upd('to', e.target.value));
-    [['df_jenis', 'jenis'], ['df_pihak', 'pihak'], ['df_status', 'status'], ['df_simpan', 'simpan']].forEach(p => { const el = $('#' + p[0]); if (el) el.addEventListener('change', e => upd(p[1], e.target.value)); });
+    [['df_jenis', 'jenis'], ['df_pihak', 'pihak'], ['df_status', 'status'], ['df_simpan', 'simpan'], ['df_shift', 'shift'], ['df_petugas', 'petugas']].forEach(p => { const el = $('#' + p[0]); if (el) el.addEventListener('change', e => upd(p[1], e.target.value)); });
     $('#df_q').addEventListener('input', e => { S.q = e.target.value; S.page = 1; renderDbBody(k); });
     renderDbBody(k);
   }
@@ -1529,7 +1540,7 @@
         : '<tr><td colspan="' + (cols.length + 1) + '" class="empty">Tidak ada data pada filter ini.</td></tr>') + '</tbody></table></div>' +
       '<div class="pager"><span>Halaman ' + S.page + ' dari ' + pages + '</span><div class="btn-row"><button class="btn btn-outline btn-sm" data-act="db-page" data-k="' + k + '" data-p="' + (S.page - 1) + '"' + (S.page <= 1 ? ' disabled' : '') + '>‹ Sebelumnya</button><button class="btn btn-outline btn-sm" data-act="db-page" data-k="' + k + '" data-p="' + (S.page + 1) + '"' + (S.page >= pages ? ' disabled' : '') + '>Berikutnya ›</button></div></div>';
   }
-  const dbScope = k => { const S = dfState(k), p = []; p.push(S.from || S.to ? 'Periode ' + (S.from ? fmtId(S.from) : 'awal') + ' s.d. ' + (S.to ? fmtId(S.to) : 'sekarang') : 'Semua periode'); if (S.jenis) p.push('Jenis ' + (k === 'pdp' ? lbl.jp(S.jenis) : lbl.jk(S.jenis))); if (S.pihak) p.push(lbl.pihak(S.pihak)); if (S.simpan) p.push('Penyimpanan ' + lbl.simpan(S.simpan)); if (S.status) p.push('Status ' + (S.status === 'tempo' ? 'lewat jatuh tempo' : S.status)); if (S.q) p.push('Cari "' + S.q + '"'); return p.join('; '); };
+  const dbScope = k => { const S = dfState(k), p = []; p.push(S.from || S.to ? 'Periode ' + (S.from ? fmtId(S.from) : 'awal') + ' s.d. ' + (S.to ? fmtId(S.to) : 'sekarang') : 'Semua periode'); if (S.jenis) p.push('Jenis ' + (k === 'pdp' ? lbl.jp(S.jenis) : lbl.jk(S.jenis))); if (S.pihak) p.push(lbl.pihak(S.pihak)); if (S.simpan) p.push('Penyimpanan ' + lbl.simpan(S.simpan)); if (S.shift) p.push('Shift ' + S.shift); if (S.petugas) p.push('Petugas ' + petugasNama(S.petugas)); if (S.status) p.push('Status ' + (S.status === 'tempo' ? 'lewat jatuh tempo' : S.status)); if (S.q) p.push('Cari "' + S.q + '"'); return p.join('; '); };
   async function dbCsv(k) {
     try {
       await call('getPrintInfo', TY[k].t, 'CSV database (' + dbScope(k) + ')');
