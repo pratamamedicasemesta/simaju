@@ -53,36 +53,53 @@
     /* LAYOUT */
     #app{display:none;min-height:100vh}
     #app.on{display:block}
-    .sidebar{position:fixed;top:0;left:-290px;width:var(--side-w);height:100vh;background:var(--side);color:#f8fafc;z-index:1050;display:flex;flex-direction:column;transition:left .25s}
-    .sidebar.open{left:0}
-    .overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1040}
-    .overlay.on{display:block}
-    .brand{height:var(--top-h);padding:0 16px;display:flex;align-items:center;gap:10px;background:#14060a;border-bottom:1px solid #3b0d18}
-    .brand-ico{width:36px;height:36px;border-radius:8px;background:var(--primary);color:var(--on-primary);display:flex;align-items:center;justify-content:center;font-weight:800}
+    /* Rev 15: menu navigasi di atas (dropdown); di layar kecil menjadi panel lipat lewat tombol menu */
+    .topnav{position:sticky;top:0;z-index:1050;height:var(--top-h);background:var(--side);color:#f8fafc;display:flex;align-items:stretch;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+    .brand{padding:0 16px;display:flex;align-items:center;gap:10px;background:#14060a;flex-shrink:0}
+    .brand-ico{width:34px;height:34px;border-radius:8px;background:var(--primary);color:var(--on-primary);display:flex;align-items:center;justify-content:center;font-weight:800}
     .brand h2{font-size:15px}
-    .brand span{display:block;font-size:11px;color:#be123c}
-    .nav{flex:1;overflow-y:auto;padding:10px 8px 24px}
-    .nav-sec{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#64748b;padding:12px 10px 4px;font-weight:700}
-    .nav-item{width:100%;display:flex;align-items:center;gap:10px;padding:9px 12px;min-height:40px;border:none;background:transparent;color:#cbd5e1;font-size:13px;text-align:left;border-radius:6px;cursor:pointer;margin-bottom:2px}
+    .brand span{display:block;font-size:11px;color:#fb7185}
+    .overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1040}
+    .overlay.on{display:block}
+    .nav{flex:1;min-width:0;display:flex}
+    .nav-in{display:flex;align-items:stretch;gap:2px;padding:0 8px}
+    .dd{position:relative;display:flex}
+    .dd-btn,.nav-top{display:flex;align-items:center;gap:6px;padding:0 12px;border:none;background:transparent;color:#e2e8f0;font-size:13px;font-weight:700;letter-spacing:.3px;cursor:pointer;white-space:nowrap}
+    .dd-btn:hover,.nav-top:hover,.dd.open>.dd-btn{background:#3b0d18;color:#fff}
+    .dd-btn.active,.nav-top.active{color:#fff;box-shadow:inset 0 -3px 0 #fb7185}
+    .dd-btn .car{font-size:10px;opacity:.8}
+    .dd-menu{display:none;position:absolute;top:100%;left:0;min-width:240px;max-height:calc(100vh - var(--top-h) - 16px);overflow-y:auto;background:var(--side);border-radius:0 0 8px 8px;box-shadow:0 12px 28px rgba(0,0,0,.35);padding:6px 6px 8px;z-index:1060}
+    .dd.open>.dd-menu{display:block}
+    .nav-sec{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#94a3b8;padding:10px 10px 4px;font-weight:700}
+    .nav-item{width:100%;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:38px;border:none;background:transparent;color:#e2e8f0;font-size:13px;text-align:left;border-radius:6px;cursor:pointer;margin-bottom:1px;white-space:nowrap}
     .nav-item:hover{background:#3b0d18;color:#fff}
     .nav-item.active{background:var(--primary);color:var(--on-primary);font-weight:700}
     .nav-ico{width:20px;text-align:center}
-    .main{min-height:100vh;display:flex;flex-direction:column}
-    .topbar{height:var(--top-h);background:#fff;border-bottom:1px solid var(--border);padding:0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:1010}
-    .top-l,.top-r{display:flex;align-items:center;gap:10px}
-    .burger{min-width:42px;min-height:42px;border:1px solid var(--border);background:#f8fafc;border-radius:6px;cursor:pointer;font-size:18px}
-    .top-title h3{font-size:15px}
-    .top-title small{display:none;font-size:11px;color:var(--muted)}
-    .user-pill{display:flex;align-items:center;gap:8px;padding:5px 10px;background:var(--primary-light);border:1px solid #fecdd3;border-radius:20px;font-size:12px;cursor:pointer}
+    .top-r{display:flex;align-items:center;gap:8px;padding:0 12px;margin-left:auto;flex-shrink:0}
+    .burger{display:none;align-self:center;margin-left:auto;min-width:42px;min-height:40px;border:1px solid #3b0d18;background:#2a0b13;color:#fff;border-radius:6px;cursor:pointer;font-size:18px}
+    .main{min-height:calc(100vh - var(--top-h));display:flex;flex-direction:column}
+    .page-head{padding:14px 18px 0}
+    .page-head h3{font-size:17px;color:var(--primary-dark)}
+    .page-head small{font-size:12px;color:var(--muted)}
+    .user-pill{display:flex;align-items:center;gap:8px;padding:5px 10px;background:var(--primary-light);border:1px solid #fecdd3;border-radius:20px;font-size:12px;cursor:pointer;color:#1f0a10}
     .user-pill strong{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .role-tag{background:var(--primary);color:var(--on-primary);padding:2px 7px;border-radius:10px;font-weight:700;font-size:10px;text-transform:uppercase}
-    #view{padding:14px;flex:1;min-width:0}
-    @media(min-width:1024px){
-      .sidebar{left:0}
-      .main{margin-left:var(--side-w)}
-      .burger,.overlay{display:none!important}
-      .top-title small{display:block}
+    #view{padding:14px 18px;flex:1;min-width:0}
+    @media(max-width:1179px){
+      .burger{display:block}
+      .nav{display:none;position:fixed;top:var(--top-h);left:0;right:0;max-height:calc(100vh - var(--top-h));overflow-y:auto;background:var(--side);z-index:1055;box-shadow:0 12px 28px rgba(0,0,0,.35)}
+      .nav.open{display:block}
+      .nav-in{flex-direction:column;padding:6px 8px 14px}
+      .dd{flex-direction:column}
+      .dd-btn,.nav-top{min-height:44px;justify-content:space-between;border-radius:6px}
+      .dd-menu{position:static;box-shadow:none;max-height:none;border-radius:0;padding:0 0 6px 10px;min-width:0}
+      .top-r{margin-left:0}
+      .hide-sm{display:none}
+      .user-pill strong{max-width:90px}
     }
+    @media(max-width:600px){ .brand span{display:none} .user-pill strong{display:none} .top-r{padding:0 8px;gap:6px} .brand{padding:0 10px} }
+    @media(min-width:1180px){ .overlay{display:none!important} }
+    @media(max-width:1366px){ .hide-sm{display:none} }
 
     /* KOMPONEN */
     .panel{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
@@ -194,7 +211,7 @@
     .akses-tbl input[type=checkbox]{width:17px;height:17px;cursor:pointer}
     #printArea .pr-sec{margin:16px 0 6px;font-size:13px;font-weight:700;letter-spacing:.3px}
     #printArea .pr-pb{page-break-before:always}
-    .ver-tag{padding:10px 18px 16px;font-size:11px;color:#94a3b8;line-height:1.5}.ver-tag b{color:#fca5a5}
+    .ver-tag{padding:4px 18px 16px;font-size:11px;color:#94a3b8;line-height:1.5;text-align:right}.ver-tag br{display:none}.ver-tag b{color:#dc2626}
     .ver-warn{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;background:#7f1d1d;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;max-width:92vw;box-shadow:0 6px 24px rgba(0,0,0,.35)}.ver-warn button{margin-left:10px;background:transparent;border:1px solid #fca5a5;color:#fff;border-radius:6px;cursor:pointer}
     .btn-ic{padding:4px 9px;min-width:32px;line-height:1.2}
     .act-wrap{position:relative;display:inline-flex;align-items:center;white-space:nowrap}.act-more{display:none;position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);z-index:6;align-items:center;gap:4px;background:#fff;border:1px solid var(--border);border-radius:10px;padding:4px 6px;box-shadow:0 6px 18px rgba(15,23,42,.18)}.act-wrap.open .act-more{display:inline-flex}
@@ -450,29 +467,25 @@
   <!-- APLIKASI -->
   <div id="app">
     <div id="overlay" class="overlay" data-act="close-nav"></div>
-    <aside id="sidebar" class="sidebar">
+    <header class="topnav">
       <div class="brand">
         <div class="brand-ico">SJ</div>
         <div><h2>SIMAJU</h2><span>Klinik Semesta Medica</span></div>
       </div>
-      <nav class="nav" id="nav"></nav>
-      <div class="ver-tag" id="verTag"></div>
-    </aside>
+      <button class="burger" data-act="toggle-nav" aria-label="Menu">☰</button>
+      <nav class="nav" id="sidebar"><div id="nav" class="nav-in"></div></nav>
+      <div class="top-r">
+        <button class="btn btn-outline btn-sm" data-act="sync" title="Muat ulang data dari Spreadsheet">🔄 <span class="hide-sm">Sinkron</span></button>
+        <div class="user-pill" data-act="pw" title="Klik untuk ganti password">
+          <span class="role-tag" id="uRole"></span><strong id="uName"></strong>
+        </div>
+        <button class="btn btn-danger btn-sm" data-act="logout">Keluar</button>
+      </div>
+    </header>
     <div class="main">
-      <header class="topbar">
-        <div class="top-l">
-          <button class="burger" data-act="toggle-nav" aria-label="Menu">☰</button>
-          <div class="top-title"><h3 id="tTitle"></h3><small id="tSub"></small></div>
-        </div>
-        <div class="top-r">
-          <button class="btn btn-outline btn-sm" data-act="sync" title="Muat ulang data dari Spreadsheet">🔄 Sinkron</button>
-          <div class="user-pill" data-act="pw" title="Klik untuk ganti password">
-            <span class="role-tag" id="uRole"></span><strong id="uName"></strong>
-          </div>
-          <button class="btn btn-danger btn-sm" data-act="logout">Keluar</button>
-        </div>
-      </header>
+      <div class="page-head"><h3 id="tTitle"></h3><small id="tSub"></small></div>
       <main id="view"></main>
+      <div class="ver-tag" id="verTag"></div>
     </div>
   </div>
 
@@ -507,7 +520,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 13, NEED_CODE_REV = 6;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 15, NEED_CODE_REV = 7;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -961,7 +974,7 @@
         { n: 'penyimpanan', l: 'Penyimpanan *', t: 'select', req: 1, opts: simpanOpts },
         { n: 'nominal', l: 'Nominal (Rp) *', t: 'rp', req: 1 },
         { n: 'shift', l: 'Shift', t: 'select', opts: SHIFT_OPTS },
-        { n: 'petugas', l: 'Petugas', t: 'select', opts: petugasOpts },
+        { n: 'petugas', l: 'Petugas (akun pencatat, tidak dapat diubah)', t: 'select', ro: 1, opts: petugasOpts },
         { n: 'keterangan', l: 'Keterangan', full: 1 }
       ]
     },
@@ -1149,23 +1162,30 @@
 
   /* ====================== NAVIGASI ====================== */
   const ICON = { dashboard: '📊', org: '🏛️', keu: '🧮', pihak: '🤝', akun: '👥', log: '🛡️', pengaturan: '⚙️', db: '🗃️', lap: '📑', lr: '⚖️', an: '📈', rab: '🎯', rl: '📐' };
+  // Rev 15: menu atas berupa dropdown per kelompok
   function navHtml() {
     const sec = t => '<div class="nav-sec">' + esc(t) + '</div>';
     const item = (r, i, t) => '<button class="nav-item' + (state.route === r ? ' active' : '') + '" data-go="' + r + '"><span class="nav-ico">' + i + '</span><span>' + esc(t) + '</span></button>';
-    let h = sec('Ringkasan') + item('dashboard', ICON.dashboard, 'Dashboard'), any = false;
-    const grp = (title, list) => { if (list.length) { h += sec(title) + list.join(''); any = true; } };
+    let h = '<button class="nav-top' + (state.route === 'dashboard' ? ' active' : '') + '" data-go="dashboard">' + ICON.dashboard + ' Dashboard</button>', any = false;
+    // parts: [[subjudul|null, [ [route, ikon, judul], ... ]], ...]
+    const dd = (title, parts) => {
+      parts = parts.map(p => [p[0], p[1].filter(x => routeAllowed(x[0]))]).filter(p => p[1].length);
+      if (!parts.length) return;
+      any = true;
+      const act = parts.some(p => p[1].some(x => x[0] === state.route));
+      h += '<div class="dd"><button type="button" class="dd-btn' + (act ? ' active' : '') + '" data-dd aria-haspopup="true">' + esc(title) + ' <span class="car">▾</span></button><div class="dd-menu">' +
+        parts.map(p => (p[0] && parts.length > 1 ? sec(p[0]) : '') + p[1].map(x => item(x[0], x[1], x[2])).join('')).join('') + '</div></div>';
+    };
     const ks = Object.keys(TY);
-    grp('Input', ks.filter(k => routeAllowed('in:' + k)).map(k => item('in:' + k, TY[k].ico, TY[k].judul)).concat(routeAllowed('rab') ? [item('rab', ICON.rab, 'RAB')] : []));
-    grp('Database', ks.filter(k => routeAllowed('db:' + k)).map(k => item('db:' + k, ICON.db, TY[k].judul)));
-    grp('Laporan', ks.filter(k => routeAllowed('lp:' + k)).map(k => item('lp:' + k, ICON.lap, TY[k].judul))
-      .concat(routeAllowed('lp:lr') ? [item('lp:lr', ICON.lr, 'Laba Rugi')] : [])
-      .concat(routeAllowed('lp:an') ? [item('lp:an', ICON.an, 'Analisis Keuntungan')] : [])
-      .concat(routeAllowed('lp:rl') ? [item('lp:rl', ICON.rl, 'Realisasi')] : []));
-    grp('Modul', [['org', ICON.org, 'Pengorganisasian'], ['m:keu', ICON.keu, 'Keuangan'], ['m:pihak', ICON.pihak, 'Pihak Ketiga']].filter(x => routeAllowed(x[0])).map(x => item(x[0], x[1], x[2])));
-    if (isAdmin()) h += sec('Sistem') + item('akun', ICON.akun, 'Manajemen Akun') + item('log', ICON.log, 'Log Histori') + item('pengaturan', ICON.pengaturan, 'Pengaturan');
-    if (!isAdmin() && !any) h += '<div class="muted" style="padding:6px 14px;font-size:12.5px">Belum ada menu yang diaktifkan. Hubungi Admin.</div>';
+    dd('INPUT', [['Transaksi', ks.map(k => ['in:' + k, TY[k].ico, TY[k].judul])], ['Perencanaan', [['rab', ICON.rab, 'RAB (Rencana Anggaran)']]]]);
+    dd('DATABASE', [[null, ks.map(k => ['db:' + k, ICON.db, TY[k].judul])]]);
+    dd('LAPORAN', [['Data', ks.map(k => ['lp:' + k, ICON.lap, TY[k].judul])], ['Ringkasan', [['lp:lr', ICON.lr, 'Laba Rugi'], ['lp:an', ICON.an, 'Analisis Keuntungan'], ['lp:rl', ICON.rl, 'Realisasi']]]]);
+    dd('MODUL', [[null, [['org', ICON.org, 'Pengorganisasian'], ['m:keu', ICON.keu, 'Keuangan'], ['m:pihak', ICON.pihak, 'Pihak Ketiga']]]]);
+    dd('PENGATURAN', [[null, [['akun', ICON.akun, 'Manajemen Akun'], ['log', ICON.log, 'Log Histori'], ['pengaturan', ICON.pengaturan, 'Pengaturan']]]]);
+    if (!isAdmin() && !any) h += '<div class="muted" style="padding:0 14px;display:flex;align-items:center;font-size:12.5px;color:#cbd5e1">Belum ada menu yang diaktifkan. Hubungi Admin.</div>';
     return h;
   }
+  function closeDd(except) { $$('.dd.open').forEach(d => { if (d !== except) d.classList.remove('open'); }); }
   function routeAllowed(r) {
     if (r === 'dashboard') return true;
     if (r === 'none') return false;
@@ -1190,7 +1210,7 @@
     closeNav();
     renderView();
   }
-  function closeNav() { $('#sidebar').classList.remove('open'); $('#overlay').classList.remove('on'); }
+  function closeNav() { $('#sidebar').classList.remove('open'); $('#overlay').classList.remove('on'); closeDd(); }
   function routeInfo(r) {
     const k = r.slice(3), ty = TY[k];
     if (r === 'dashboard') return ['Dashboard', 'Ringkasan keuangan klinik dan apotek'];
@@ -1299,7 +1319,7 @@
   const IN = {
     pdp: { req: ['shift', 'petugas', 'kode_jenis', 'kode_sub', 'kode_tarif', 'penyimpanan', 'nominal'], cols: [
       { n: 'shift', h: 'Shift *', t: 'sel', opts: SHIFT_OPTS, w: 100 },
-      { n: 'petugas', h: 'Petugas *', t: 'sel', opts: petugasOpts, w: 170 },
+      { n: 'petugas', h: 'Petugas (otomatis)', t: 'me', w: 170 },
       { n: 'kode_jenis', h: 'Jenis Pelayanan *', t: 'sel', opts: jpJenisOpts, w: 220 },
       { n: 'kode_sub', h: 'Sub Jenis Keuangan *', t: 'sel', opts: it => jpSubOpts(it.kode_jenis), dep: 'kode_jenis', w: 230 },
       { n: 'kode_tarif', h: 'Jenis Tarif (otomatis)', t: 'auto', w: 190 },
@@ -1337,6 +1357,7 @@
   function inCell(c, it) {
     const v = it[c.n] == null || it[c.n] === '' ? (c.def && by(D.penyimpanan, 'kode', c.def) ? c.def : '') : it[c.n], st = ' style="min-width:' + (c.w || 140) + 'px"';
     if (c.t === 'sel') return '<select class="form-control" data-n="' + c.n + '"' + st + '>' + optsHtml(c.opts(it), v, c.ph || '— Pilih —') + '</select>';
+    if (c.t === 'me') return '<input type="hidden" data-n="' + c.n + '" value="' + esc(state.me ? state.me.username : '') + '"><div class="auto-val"' + st + '>👤 ' + esc(state.me ? state.me.nama || state.me.username : '-') + '</div>';
     if (c.t === 'auto') return '<input type="hidden" data-n="' + c.n + '" value="' + esc(v) + '"><div class="auto-val"' + st + '>' + tarifLbl(it.kode_sub, v) + '</div>';
     if (c.t === 'pihak') return '<select class="form-control" data-n="' + c.n + '"' + st + '>' + optsHtml(pihakOpts(c.first), v, '— Pilih —') + '</select>';
     if (c.t === 'rp') return '<input class="form-control rp" data-n="' + c.n + '" inputmode="numeric" autocomplete="off" placeholder="0" value="' + esc(fmtRpInput(v)) + '"' + st + '>';
@@ -1350,7 +1371,7 @@
     const ty = TY[k], cfg = IN[k];
     const dr = state.draft && state.draft.tbl === ty.t ? state.draft : null;
     state.draft = null;
-    const rows = dr ? dr.rows.map(r => { const o = Object.assign({}, r); if (o.kode_sub && !o.kode_jenis) o.kode_jenis = (by(D[k === 'pdp' ? 'jpendapatan' : 'jpengeluaran'], 'kode', o.kode_sub) || {}).kode_induk || ''; return o; }) : [k === 'pdp' ? { petugas: state.me.username } : {}];
+    const rows = dr ? dr.rows.map(r => { const o = Object.assign({}, r); if (o.kode_sub && !o.kode_jenis) o.kode_jenis = (by(D[k === 'pdp' ? 'jpendapatan' : 'jpengeluaran'], 'kode', o.kode_sub) || {}).kode_induk || ''; return o; }) : [{}];
     const tgl = dr ? dr.head.tanggal : (state.inTgl || today());
     $('#view').innerHTML =
       '<div class="panel"><div class="panel-head"><h4>' + ty.ico + ' Input ' + esc(ty.judul) + '</h4><div class="btn-row">' + (routeAllowed('db:' + k) ? '<button class="btn btn-outline btn-sm" data-go="db:' + k + '">🗃️ Database ' + esc(ty.judul) + '</button>' : '') + '</div></div><div class="panel-body">' +
@@ -1394,7 +1415,7 @@
       if ($$('#inBody tr').length >= MAX_BARIS) { Swal.fire('Batas baris', 'Maksimal ' + MAX_BARIS + ' baris sekali simpan.', 'info'); return; }
       const lastTr = $$('#inBody tr').pop(), prev = lastTr ? inRead(lastTr).o : {};
       // baris baru mewarisi pilihan jenis, tarif, dan penyimpanan dari baris sebelumnya agar input cepat
-      const it = {}; ['kode_jenis', 'penyimpanan', 'shift', 'petugas'].forEach(f => { if (prev[f]) it[f] = prev[f]; });
+      const it = {}; ['kode_jenis', 'penyimpanan', 'shift'].forEach(f => { if (prev[f]) it[f] = prev[f]; });
       $('#inBody').insertAdjacentHTML('beforeend', inRowHtml(k, it, $$('#inBody tr').length));
       const nt = $$('#inBody tr').pop(); const first = nt && nt.querySelector('select,input'); if (first) first.focus();
     } else if (a === 'in-del') {
@@ -1412,6 +1433,7 @@
       const x = inRead(tr), o = x.o;
       const kosong = !x.file && Object.keys(o).every(f => !o[f] || ['kode_jenis', 'kode_tarif', 'penyimpanan', 'shift', 'petugas'].indexOf(f) > -1);
       if (kosong) return;
+      if (k === 'pdp') o.petugas = state.me.username;   // Rev 14: petugas = akun yang login
       if (k === 'pdp' && o.kode_sub) { o.kode_tarif = tarifOfSub(o.kode_sub); if (!o.kode_tarif) { errs.push('Baris ' + (i + 1) + ': sub jenis ' + o.kode_sub + ' belum punya Jenis Tarif. Atur di Modul Keuangan, tab Jenis Pendapatan.'); return; } }
       const miss = cfg.req.filter(f => !o[f]).map(f => cfg.cols.find(c => c.n === f).h.replace(' *', ''));
       if (miss.length) errs.push('Baris ' + (i + 1) + ': isi ' + miss.join(', '));
@@ -1822,7 +1844,7 @@
   const lpOk = S => ({ j: c => !S.fj.length || S.fj.indexOf(c) > -1, s: c => !S.fs.length || S.fs.indexOf(c) > -1 });
   const lpFTxt = S => (S.fj.length ? S.fj.length + ' jenis dipilih' : '') + (S.fs.length ? ', ' + S.fs.length + ' sub jenis dipilih' : '');
   const LP_GRP = {
-    pdp: [{ v: 'pohon', l: 'Per jenis pelayanan & sub jenis keuangan' }, { v: 'jenis', l: 'Per jenis pelayanan' }, { v: 'sub', l: 'Per sub jenis keuangan' }, { v: 'tarif', l: 'Per jenis tarif (F.05)' }, { v: 'simpan', l: 'Per penyimpanan' }, { v: 'hari', l: 'Per tanggal' }, { v: 'rinci', l: 'Rincian transaksi' }],
+    pdp: [{ v: 'pohon', l: 'Per jenis pelayanan & sub jenis keuangan' }, { v: 'jenis', l: 'Per jenis pelayanan' }, { v: 'sub', l: 'Per sub jenis keuangan' }, { v: 'tarif', l: 'Per jenis tarif per pelayanan' }, { v: 'shift', l: 'Per shift (cek yang belum input)' }, { v: 'simpan', l: 'Per penyimpanan' }, { v: 'hari', l: 'Per tanggal' }, { v: 'rinci', l: 'Rincian transaksi' }],
     pgl: [{ v: 'pohon', l: 'Per jenis & sub jenis pengeluaran' }, { v: 'jenis', l: 'Per jenis pengeluaran' }, { v: 'sub', l: 'Per sub jenis pengeluaran' }, { v: 'supplier', l: 'Per supplier' }, { v: 'simpan', l: 'Per sumber dana' }, { v: 'hari', l: 'Per tanggal' }, { v: 'rinci', l: 'Rincian transaksi' }]
   };
   const lpRingkas = S => S.per.mode === 'harbln' || S.per.mode === 'blnthn';
@@ -1830,6 +1852,18 @@
     const m = lapModel0(k), t = lpFTxt(lpState(k));
     if (t) m.grpTxt = (m.grpTxt || '') + ' · ' + t;
     return m;
+  }
+  // Rev 15: susunan jenis pelayanan -> jenis tarif (tarif dari transaksi; dengan nol = juga tarif bawaan sub jenisnya)
+  function lpTarifTree(rows, list, root, ok, nol) {
+    const g = {};
+    rows.forEach(r => { const j = g[r.kode_jenis] || (g[r.kode_jenis] = { n: 0, t: 0, by: {} }), v = j.by[r.kode_tarif] || (j.by[r.kode_tarif] = { n: 0, t: 0 }); j.n++; j.t += rpNum(r.nominal); v.n++; v.t += rpNum(r.nominal); });
+    const jenis = jenisList(list, root).filter(j => ok.j(j.kode) && (nol || g[j.kode])).map(j => ({ kode: j.kode, nama: j.nama }));
+    Object.keys(g).filter(c => !jenis.some(j => j.kode === c)).forEach(c => jenis.push({ kode: c, nama: c }));
+    return jenis.map(j => {
+      const x = g[j.kode] || { n: 0, t: 0, by: {} }, tarif = Object.keys(x.by);
+      if (nol) subList(list, j.kode).forEach(sb => { if (sb.kode_tarif && tarif.indexOf(sb.kode_tarif) < 0) tarif.push(sb.kode_tarif); });
+      return { kode: j.kode, nama: j.nama, n: x.n, t: x.t, by: x.by, tarif: tarif.sort(natCmp) };
+    });
   }
   function lapModel0(k) {
     const S = lpState(k), [a, b, perTxt] = perRange(S.per), ty = TY[k];
@@ -1840,10 +1874,19 @@
     const out = { perTxt: perTxt, grpTxt: (LP_GRP[k].find(g => g.v === S.grp) || {}).l, rows: [] };
     if (isMtx(S.per)) {
       const grp = S.grp === 'hari' || S.grp === 'rinci' ? 'pohon' : S.grp, gl = (LP_GRP[k].find(g => g.v === grp) || {}).l;
-      const m = mtxModel(S.per, grp === 'pohon' ? 'Kategori / Jenis' : grp === 'jenis' ? 'Jenis' : grp === 'sub' ? 'Sub Jenis' : grp === 'tarif' ? 'Jenis Tarif' : grp === 'simpan' ? (k === 'pdp' ? 'Penyimpanan' : 'Sumber Dana') : 'Supplier', perTxt);
+      const m = mtxModel(S.per, grp === 'pohon' ? 'Kategori / Jenis' : grp === 'jenis' ? 'Jenis' : grp === 'sub' ? 'Sub Jenis' : grp === 'tarif' ? 'Pelayanan / Jenis Tarif' : grp === 'shift' ? 'Shift' : grp === 'simpan' ? (k === 'pdp' ? 'Penyimpanan' : 'Sumber Dana') : 'Supplier', perTxt);
       m.grpTxt = gl;
       if (grp === 'pohon' || grp === 'jenis' || grp === 'sub') mtxTree(m, rows, list, root, grp === 'sub' ? null : 'sec', grp === 'jenis' ? null : '', false, ok);
-      else {
+      else if (grp === 'tarif') {   // Rev 15: jenis tarif dikelompokkan per jenis pelayanan
+        const aj = mtxAgg(S.per, rows, r => r.kode_jenis), at = mtxAgg(S.per, rows, r => r.kode_jenis + '|' + r.kode_tarif);
+        lpTarifTree(rows, list, root, ok, S.nol).forEach((j, i) => {
+          m.rows.push(mtxRow(m, 'sec', letter(i), j.kode, j.nama, aj[j.kode] || {}));
+          j.tarif.forEach((t, x) => m.rows.push(mtxRow(m, '', String(x + 1), t, lbl.tarifN(t), at[j.kode + '|' + t] || {})));
+        });
+      } else if (grp === 'shift') {   // Rev 15: per shift; sel "-" = shift itu belum input
+        const ag = mtxAgg(S.per, rows, r => r.shift || '-');
+        ['Pagi', 'Siang'].concat(ag['-'] ? ['-'] : []).forEach((c, i) => m.rows.push(mtxRow(m, '', String(i + 1), '', c === '-' ? 'Tanpa shift (data lama)' : 'Shift ' + c, ag[c] || {})));
+      } else {
         const keyF = grp === 'tarif' ? r => r.kode_tarif : grp === 'simpan' ? r => r.penyimpanan || '-' : r => r.supplier || '-';
         const ag = mtxAgg(S.per, rows, keyF);
         const keys = grp === 'tarif' ? D.tarif.slice().sort(cmpKode('kode')).map(x => x.kode) : grp === 'simpan' ? D.penyimpanan.map(x => x.kode) : [];
@@ -1889,13 +1932,37 @@
         subList(list, j.kode).filter(s => ok.s(s.kode) && (S.nol || bs[s.kode])).forEach((s, x) => { const B = bs[s.kode] || { n: 0, t: 0 }; out.rows.push({ cls: 'sub', c: [String(x + 1), s.kode, s.nama, B.n, B.t, pct(B.t, T)] }); });
       });
       if (N || S.nol) out.rows.push(tot(ty.judul.toUpperCase()));
+    } else if (S.grp === 'tarif' && k === 'pdp') {   // Rev 15: per jenis tarif per pelayanan
+      out.head = [H('No'), H('Kode'), H('Jenis Pelayanan / Jenis Tarif'), H('Transaksi', 1), H('Nominal (Rp)', 1), H('%', 1)];
+      lpTarifTree(rows, list, root, ok, S.nol).forEach((j, i) => {
+        out.rows.push({ cls: 'sec', c: [letter(i), j.kode, j.nama, j.n, j.t, pct(j.t, T)] });
+        j.tarif.forEach((t, x) => { const v = j.by[t] || { n: 0, t: 0 }; out.rows.push({ cls: 'sub', c: [String(x + 1), t, lbl.tarifN(t), v.n, v.t, pct(v.t, T)] }); });
+      });
+      if (N || S.nol) out.rows.push(tot(ty.judul.toUpperCase()));
+    } else if (S.grp === 'shift' && k === 'pdp') {   // Rev 15: per tanggal x shift, menandai shift yang belum input
+      const o = {}, lama = rows.some(r => !r.shift);
+      rows.forEach(r => { const x = o[r.tanggal] || (o[r.tanggal] = {}), sh = r.shift || '-', v = x[sh] || (x[sh] = { n: 0, t: 0 }); v.n++; v.t += rpNum(r.nominal); });
+      const days = []; const akhir = b && b < today() ? b : today();
+      if (a) for (let d = a, g = 0; d <= akhir && g < 400; d = addDays(d, 1), g++) days.push(d); else Object.keys(o).sort().forEach(d => days.push(d));
+      const HR = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], tt = { Pagi: { n: 0, t: 0 }, Siang: { n: 0, t: 0 }, '-': { n: 0, t: 0 } };
+      out.head = [H('No'), H('Tanggal'), H('Pagi (Rp)', 1), H('Trans. Pagi', 1), H('Siang (Rp)', 1), H('Trans. Siang', 1)].concat(lama ? [H('Tanpa Shift (Rp)', 1)] : []).concat([H('Total (Rp)', 1), H('Status')]);
+      let kurang = 0;
+      days.slice().reverse().forEach((d, i) => {
+        const x = o[d] || {}, P = x.Pagi || { n: 0, t: 0 }, Sg = x.Siang || { n: 0, t: 0 }, L = x['-'] || { n: 0, t: 0 };
+        ['Pagi', 'Siang', '-'].forEach(sh => { const v = x[sh]; if (v) { tt[sh].n += v.n; tt[sh].t += v.t; } });
+        const miss = [!P.n ? 'Pagi' : '', !Sg.n ? 'Siang' : ''].filter(Boolean);
+        if (miss.length) kurang++;
+        out.rows.push({ cls: miss.length ? 'sub' : '', c: [String(i + 1), HR[new Date(d + 'T00:00:00').getDay()] + ', ' + fmtShort(d), P.t || '-', P.n || '-', Sg.t || '-', Sg.n || '-'].concat(lama ? [L.t || '-'] : []).concat([P.t + Sg.t + L.t || '-', miss.length ? '⚠️ ' + (miss.length === 2 ? 'Belum input' : miss[0] + ' belum input') : '✅ Lengkap']) });
+      });
+      out.rows.push({ cls: 'tot', c: ['', 'TOTAL', tt.Pagi.t, tt.Pagi.n, tt.Siang.t, tt.Siang.n].concat(lama ? [tt['-'].t] : []).concat([T, kurang ? kurang + ' hari belum lengkap' : 'Semua lengkap']) });
+      out.grpTxt = 'Per shift' + (b > today() ? ' (s.d. hari ini)' : '');
     } else if (S.grp === 'rinci') {
-      out.head = k === 'pdp' ? [H('No'), H('Tanggal'), H('Sub Jenis Keuangan'), H('Jenis Tarif'), H('Penyimpanan'), H('Nominal (Rp)', 1)]
+      out.head = k === 'pdp' ? [H('No'), H('Tanggal'), H('Shift'), H('Petugas'), H('Sub Jenis Keuangan'), H('Jenis Tarif'), H('Penyimpanan'), H('Nominal (Rp)', 1)]
         : [H('No'), H('Tanggal'), H('No. Transaksi'), H('Keterangan'), H('Sub Jenis'), H('Supplier'), H('No. Nota'), H('Nominal (Rp)', 1)];
       rows.slice().sort((x, y) => x.tanggal.localeCompare(y.tanggal) || x.id.localeCompare(y.id)).forEach((r, i) => out.rows.push({ c: k === 'pdp'
-        ? [String(i + 1), fmtShort(r.tanggal), lbl.jp(r.kode_sub), lbl.tarifN(r.kode_tarif), lbl.simpan(r.penyimpanan), rpNum(r.nominal)]
+        ? [String(i + 1), fmtShort(r.tanggal), r.shift || '-', petugasNama(r.petugas), lbl.jp(r.kode_sub), lbl.tarifN(r.kode_tarif), lbl.simpan(r.penyimpanan), rpNum(r.nominal)]
         : [String(i + 1), fmtShort(r.tanggal), r.id, r.keterangan, lbl.jk(r.kode_sub), lbl.pihak(r.supplier), r.no_nota || '-', rpNum(r.nominal)] }));
-      if (N) { const c = out.head.map(() => ''); c[k === 'pdp' ? 2 : 3] = 'TOTAL (' + N + ' transaksi)'; c[c.length - 1] = T; out.rows.push({ cls: 'tot', c: c }); }
+      if (N) { const c = out.head.map(() => ''); c[k === 'pdp' ? 4 : 3] = 'TOTAL (' + N + ' transaksi)'; c[c.length - 1] = T; out.rows.push({ cls: 'tot', c: c }); }
     } else {
       const G = {
         tarif: { h: 'Jenis Tarif', key: r => r.kode_tarif, kode: c => c, nama: lbl.tarifN, sort: natCmp },
@@ -2768,6 +2835,9 @@
     go('db:' + k);
   }
   document.addEventListener('click', e => {
+    const ddB = e.target.closest('[data-dd]');
+    if (ddB) { const d = ddB.parentNode; closeDd(d); d.classList.toggle('open'); return; }
+    if (!e.target.closest('.dd')) closeDd();
     const goEl = e.target.closest('[data-go]');
     if (goEl) { e.preventDefault(); go(goEl.dataset.go); return; }
     const b = e.target.closest('[data-act]');
@@ -2775,7 +2845,7 @@
     if (b.tagName === 'A') e.preventDefault();
     const a = b.dataset.act, t = b.dataset.t, k = b.dataset.k;
     switch (a) {
-      case 'toggle-nav': $('#sidebar').classList.toggle('open'); $('#overlay').classList.toggle('on'); break;
+      case 'toggle-nav': $('#sidebar').classList.toggle('open'); $('#overlay').classList.toggle('on'); closeDd(); break;
       case 'close-nav': closeNav(); break;
       case 'close-modal': closeModal(); break;
       case 'sync': syncData(); break;
