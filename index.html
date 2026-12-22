@@ -520,7 +520,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 15, NEED_CODE_REV = 7;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 16, NEED_CODE_REV = 8;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -556,7 +556,7 @@
     del: k => { try { sessionStorage.removeItem(k); } catch (e) {} }
   };
   const state = { token: store.get('SIMAJU_TOKEN'), me: null, route: 'dashboard', draft: null, from: '' };
-  const emptyD = () => ({ kategori: [], jpendapatan: [], jpengeluaran: [], tarif: [], penyimpanan: [], pihak: [], pendapatan: [], pengeluaran: [], hutang: [], piutang: [], cicilan: [], rab: [], petugas: [], users: [], pegawai: [], settings: {}, dataDari: '' });
+  const emptyD = () => ({ kategori: [], jpendapatan: [], jpengeluaran: [], tarif: [], penyimpanan: [], pihak: [], pendapatan: [], pengeluaran: [], hutang: [], piutang: [], cicilan: [], rab: [], jpiutang: [], petugas: [], users: [], pegawai: [], settings: {}, dataDari: '' });
   const D = emptyD();
   const RANGE_DK = ['pendapatan', 'pengeluaran'];
   const isAdmin = () => !!state.me && state.me.role === 'Admin';
@@ -835,8 +835,14 @@
     tarifN: c => { const x = by(D.tarif, 'kode', c); return x ? x.nama : (c || '-'); },
     simpan: c => { if (!c) return '-'; const x = by(D.penyimpanan, 'kode', c); return x ? x.nama : c; },
     pihak: c => { if (!c) return '-'; const x = by(D.pihak, 'kode_pihak', c); return x ? x.nama_pihak : c; },
-    kat: c => { const x = by(D.kategori, 'kode', c); return x ? x.nama : c; }
+    kat: c => { const x = by(D.kategori, 'kode', c); return x ? x.nama : c; },
+    jpiut: c => { if (!c) return 'Belum diisi'; const x = by(D.jpiutang, 'kode', c); return x ? x.nama : c; }
   };
+  // Rev 16: Piutang dikelompokkan per Jenis Piutang (master F.04), Hutang/Pengeluaran per supplier (Pihak Ketiga)
+  const jpiutOpts = () => D.jpiutang.slice().sort(cmpKode('kode')).map(x => ({ v: x.kode, l: x.kode + SEP + x.nama }));
+  const pfLbl = k => k === 'ptg' ? lbl.jpiut : lbl.pihak;
+  const pfOpts = k => k === 'ptg' ? jpiutOpts() : pihakOpts('');
+  const pfNama = k => k === 'ptg' ? 'Jenis Piutang' : 'Supplier';
   function hierList(list, kf, pf) {
     const have = {}; list.forEach(x => { have[x[kf]] = 1; });
     const kids = {};
@@ -1016,12 +1022,19 @@
         { n: 'tanggal', l: 'Tanggal *', t: 'date', req: 1 },
         { n: 'nominal', l: 'Nominal (Rp) *', t: 'rp', req: 1 },
         { n: 'keterangan', l: 'Keterangan *', req: 1, full: 1 },
-        { n: 'penghutang', l: 'Nama Penghutang *', t: 'pihak', req: 1, first: 'O.08' },
+        { n: 'kode_jenis', l: 'Jenis Piutang *', t: 'select', req: 1, opts: jpiutOpts, hint: 'Daftar diatur di Modul › Keuangan › Jenis Piutang.' },
+        { n: 'penghutang', l: 'Nama Penghutang', hint: 'Opsional, ketik bebas (mis. nama pasien/perusahaan).' },
         { n: 'jatuh_tempo', l: 'Jatuh Tempo', t: 'date', free: 1 }
       ]
     }
   };
-  const KEU_TABS = ['Kategori', 'JenisPendapatan', 'JenisPengeluaran', 'Tarif', 'Penyimpanan'];
+  DEFS.JenisPiutang = {
+    title: 'Jenis Piutang (F.04)', icon: '📗', dk: 'jpiutang', key: 'kode', menu: 'Keuangan', master: true,
+    fields: [{ n: 'kode', l: 'Kode *', req: 1, ro: 1, hint: 'Contoh: F.04.06' }, { n: 'nama', l: 'Nama Jenis Piutang *', req: 1 }, { n: 'keterangan', l: 'Keterangan', full: 1 }],
+    cols: [{ l: 'Kode', cls: 'kd', v: r => '<strong>' + esc(r.kode) + '</strong>' }, { l: 'Nama', cls: 'nm', v: r => esc(r.nama) }, { l: 'Keterangan', v: r => esc(r.keterangan || '-') }],
+    csvHead: ['Kode', 'Nama', 'Keterangan'], csv: r => [r.kode, r.nama, r.keterangan], search: r => r.kode + ' ' + r.nama + ' ' + (r.keterangan || '')
+  };
+  const KEU_TABS = ['Kategori', 'JenisPendapatan', 'JenisPengeluaran', 'JenisPiutang', 'Tarif', 'Penyimpanan'];
   // Rev 2: tiap sub jenis keuangan punya padanan jenis tarif (F.05); dipakai mengisi otomatis Jenis Tarif di Input Pendapatan
   const tarifLbl = (sub, t) => t ? esc(lbl.tarifN(t)) : sub ? '<span class="neg">Belum diatur di Modul Keuangan</span>' : '<span class="muted">mengikuti sub jenis</span>';
   const tarifOfSub = c => { const x = by(D.jpendapatan, 'kode', c); return x && x.kode_tarif && by(D.tarif, 'kode', x.kode_tarif) ? x.kode_tarif : ''; };
@@ -1307,7 +1320,7 @@
       '<div class="two-col">' + topPanel('Pendapatan per jenis pelayanan', sumBy(pdB, r => r.kode_jenis), lbl.jp) + topPanel('Pengeluaran per jenis', sumBy(pgB, r => r.kode_jenis), lbl.jk) + '</div>' +
       '<div class="two-col">' + topPanel('Pendapatan per jenis tarif', sumBy(pdB, r => r.kode_tarif), lbl.tarif) +
       '<div class="panel"><div class="panel-head"><h4>🔔 Jatuh tempo (7 hari ke depan & terlewat)</h4></div><div class="panel-body">' +
-      (tempo.length ? '<table class="t"><tbody>' + tempo.map(r => '<tr><td>' + badge(r._t, r._t === 'Hutang' ? 'red' : 'amber') + '</td><td>' + esc(r._t === 'Hutang' ? lbl.pihak(r.supplier) : lbl.pihak(r.penghutang)) + '<br><small class="muted">' + esc(r.keterangan) + '</small></td><td class="dt">' + esc(fmtShort(r.jatuh_tempo)) + '</td><td style="text-align:right"><strong>' + esc(rp(sisaOf(r))) + '</strong></td></tr>').join('') + '</tbody></table>' : '<div class="empty">Tidak ada hutang/piutang yang jatuh tempo.</div>') +
+      (tempo.length ? '<table class="t"><tbody>' + tempo.map(r => '<tr><td>' + badge(r._t, r._t === 'Hutang' ? 'red' : 'amber') + '</td><td>' + esc(r._t === 'Hutang' ? lbl.pihak(r.supplier) : lbl.jpiut(r.kode_jenis) + (r.penghutang ? ' · ' + lbl.pihak(r.penghutang) : '')) + '<br><small class="muted">' + esc(r.keterangan) + '</small></td><td class="dt">' + esc(fmtShort(r.jatuh_tempo)) + '</td><td style="text-align:right"><strong>' + esc(rp(sisaOf(r))) + '</strong></td></tr>').join('') + '</tbody></table>' : '<div class="empty">Tidak ada hutang/piutang yang jatuh tempo.</div>') +
       '</div></div></div>' +
       '<div class="panel"><div class="panel-head"><h4>Input terbaru</h4><div class="btn-row">' + Object.keys(TY).filter(k => routeAllowed('in:' + k)).map((k, i) => '<button class="btn ' + (i ? 'btn-outline' : 'btn-primary') + ' btn-sm" data-go="in:' + k + '">+ ' + TY[k].judul + '</button>').join('') + '</div></div><div class="panel-body"><div class="table-responsive">' +
       '<table class="t tidy"><thead><tr><th class="dt">Tanggal</th><th>Jenis</th><th>Uraian</th><th class="num">Nominal</th></tr></thead><tbody>' +
@@ -1348,10 +1361,11 @@
       { n: 'tenor', h: 'Tenor (bln)', t: 'txt', w: 80 },
       { n: 'cicilan_bulan', h: 'Cicilan/Bulan', t: 'rp', w: 130 },
       { n: 'tgl_tempo', h: 'Tempo Tiap Bln', t: 'sel', opts: TGL_OPTS, ph: '—', w: 100 }] },
-    ptg: { req: ['keterangan', 'nominal', 'penghutang'], cols: [
+    ptg: { req: ['keterangan', 'nominal', 'kode_jenis'], cols: [
       { n: 'keterangan', h: 'Keterangan *', t: 'txt', w: 240 },
       { n: 'nominal', h: 'Nominal (Rp) *', t: 'rp', w: 150 },
-      { n: 'penghutang', h: 'Nama Penghutang *', t: 'pihak', first: 'O.08', w: 240 },
+      { n: 'kode_jenis', h: 'Jenis Piutang *', t: 'sel', opts: jpiutOpts, w: 230 },
+      { n: 'penghutang', h: 'Nama Penghutang', t: 'txt', w: 200 },
       { n: 'jatuh_tempo', h: 'Jatuh Tempo', t: 'date', w: 140 }] }
   };
   function inCell(c, it) {
@@ -1440,7 +1454,7 @@
       else if (rpNum(o.nominal) < 1) errs.push('Baris ' + (i + 1) + ': nominal minimal Rp 1');
       if (k === 'pgl' && o.supplier_hutang && !o.id_hutang) errs.push('Baris ' + (i + 1) + ': Supplier Hutang diisi, pilih hutang yang dibayar');
       if (k === 'pgl' && !o.supplier_hutang) o.id_hutang = '';
-      delete o.kode_jenis;   // ditentukan server dari sub jenis
+      if (k !== 'ptg') delete o.kode_jenis;   // ditentukan server dari sub jenis (Piutang: kode_jenis = jenis piutang)
       rows.push(o); files.push(x.file);
     });
     if (errs.length) { Swal.fire('Belum lengkap', errs.slice(0, 8).join('<br>'), 'warning'); return; }
@@ -1495,14 +1509,15 @@
       { h: 'Tanggal', cls: 'dt', v: r => esc(fmtShort(r.tanggal)), c: r => r.tanggal },
       { h: 'No. Transaksi', cls: 'kd', v: r => '<strong>' + esc(r.id) + '</strong>', c: r => r.id },
       { h: 'Keterangan', v: r => esc(r.keterangan), c: r => r.keterangan },
-      { h: 'Nama Penghutang', v: r => esc(lbl.pihak(r.penghutang)), c: r => lbl.pihak(r.penghutang) },
+      { h: 'Jenis Piutang', v: r => r.kode_jenis ? esc(lbl.jpiut(r.kode_jenis)) : badge('Belum diisi', 'amber'), c: r => lbl.jpiut(r.kode_jenis) },
+      { h: 'Nama Penghutang', v: r => esc(r.penghutang ? lbl.pihak(r.penghutang) : '-'), c: r => r.penghutang ? lbl.pihak(r.penghutang) : '' },
       { h: 'Jatuh Tempo', cls: 'dt', v: r => esc(r.jatuh_tempo ? fmtShort(r.jatuh_tempo) : '-'), c: r => r.jatuh_tempo },
       { h: 'Nominal', cls: 'num', v: r => esc(rp(rpNum(r.nominal))), c: r => rpNum(r.nominal) },
       { h: 'Terbayar', cls: 'num', v: r => esc(rp(rpNum(r.terbayar))), c: r => rpNum(r.terbayar) },
       { h: 'Sisa', cls: 'num', v: r => '<strong>' + esc(rp(sisaOf(r))) + '</strong>', c: r => sisaOf(r) },
       { h: 'Status', cls: 'st', v: statusBadge, c: r => r.status }]
   };
-  const pihakField = k => k === 'pgl' || k === 'htg' ? 'supplier' : k === 'ptg' ? 'penghutang' : '';
+  const pihakField = k => k === 'pgl' || k === 'htg' ? 'supplier' : k === 'ptg' ? 'kode_jenis' : '';
   function dbRows(k) {
     const S = dfState(k), dk = DEFS[TY[k].t].dk, q = S.q.trim().toLowerCase(), pf = pihakField(k);
     return D[dk].filter(r => (!S.from || r.tanggal >= S.from) && (!S.to || r.tanggal <= S.to) &&
@@ -1525,7 +1540,7 @@
       '</div></div><div class="panel-body"><div class="filters">' +
       fltDate('df_from', 'Dari tanggal', S.from) + fltDate('df_to', 'Sampai tanggal', S.to) +
       (jenisOpts ? fltSel('df_jenis', k === 'pdp' ? 'Jenis / sub jenis pelayanan' : 'Jenis / sub jenis', jenisOpts, S.jenis, 'Semua') : '') +
-      (pihakField(k) ? fltSel('df_pihak', k === 'ptg' ? 'Penghutang' : 'Supplier', pihakOpts(k === 'ptg' ? 'O.08' : ''), S.pihak, 'Semua') : '') +
+      (pihakField(k) ? fltSel('df_pihak', pfNama(k), pfOpts(k), S.pihak, 'Semua') : '') +
       (k === 'pdp' ? fltSel('df_simpan', 'Penyimpanan', simpanOpts(), S.simpan, 'Semua') + fltSel('df_shift', 'Shift', SHIFT_OPTS(), S.shift, 'Semua') + fltSel('df_petugas', 'Petugas', petugasOpts(), S.petugas, 'Semua') : '') +
       (k === 'htg' || k === 'ptg' ? fltSel('df_status', 'Status', [{ v: 'Belum Lunas', l: 'Belum Lunas' }, { v: 'Lunas', l: 'Lunas' }, { v: 'tempo', l: 'Lewat jatuh tempo' }], S.status, 'Semua') : '') +
       '<div class="fg"><label for="df_q">Cari</label><input id="df_q" class="form-control" placeholder="Keterangan, nomor, nama…" value="' + esc(S.q) + '" autocomplete="off"></div>' +
@@ -1562,7 +1577,7 @@
         : '<tr><td colspan="' + (cols.length + 1) + '" class="empty">Tidak ada data pada filter ini.</td></tr>') + '</tbody></table></div>' +
       '<div class="pager"><span>Halaman ' + S.page + ' dari ' + pages + '</span><div class="btn-row"><button class="btn btn-outline btn-sm" data-act="db-page" data-k="' + k + '" data-p="' + (S.page - 1) + '"' + (S.page <= 1 ? ' disabled' : '') + '>‹ Sebelumnya</button><button class="btn btn-outline btn-sm" data-act="db-page" data-k="' + k + '" data-p="' + (S.page + 1) + '"' + (S.page >= pages ? ' disabled' : '') + '>Berikutnya ›</button></div></div>';
   }
-  const dbScope = k => { const S = dfState(k), p = []; p.push(S.from || S.to ? 'Periode ' + (S.from ? fmtId(S.from) : 'awal') + ' s.d. ' + (S.to ? fmtId(S.to) : 'sekarang') : 'Semua periode'); if (S.jenis) p.push('Jenis ' + (k === 'pdp' ? lbl.jp(S.jenis) : lbl.jk(S.jenis))); if (S.pihak) p.push(lbl.pihak(S.pihak)); if (S.simpan) p.push('Penyimpanan ' + lbl.simpan(S.simpan)); if (S.shift) p.push('Shift ' + S.shift); if (S.petugas) p.push('Petugas ' + petugasNama(S.petugas)); if (S.status) p.push('Status ' + (S.status === 'tempo' ? 'lewat jatuh tempo' : S.status)); if (S.q) p.push('Cari "' + S.q + '"'); return p.join('; '); };
+  const dbScope = k => { const S = dfState(k), p = []; p.push(S.from || S.to ? 'Periode ' + (S.from ? fmtId(S.from) : 'awal') + ' s.d. ' + (S.to ? fmtId(S.to) : 'sekarang') : 'Semua periode'); if (S.jenis) p.push('Jenis ' + (k === 'pdp' ? lbl.jp(S.jenis) : lbl.jk(S.jenis))); if (S.pihak) p.push(pfLbl(k)(S.pihak)); if (S.simpan) p.push('Penyimpanan ' + lbl.simpan(S.simpan)); if (S.shift) p.push('Shift ' + S.shift); if (S.petugas) p.push('Petugas ' + petugasNama(S.petugas)); if (S.status) p.push('Status ' + (S.status === 'tempo' ? 'lewat jatuh tempo' : S.status)); if (S.q) p.push('Cari "' + S.q + '"'); return p.join('; '); };
   async function dbCsv(k) {
     try {
       await call('getPrintInfo', TY[k].t, 'CSV database (' + dbScope(k) + ')');
@@ -1588,10 +1603,10 @@
     if (!p) return;
     const list = D.cicilan.filter(c => c.jenis === tbl && c.ref_id === id).sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id));
     const sisa = sisaOf(p), canE = menuOk(tbl, 'E');
-    const pihak = tbl === 'Hutang' ? lbl.pihak(p.supplier) : lbl.pihak(p.penghutang);
+    const pihak = tbl === 'Hutang' ? lbl.pihak(p.supplier) : lbl.jpiut(p.kode_jenis) + (p.penghutang ? ' · ' + lbl.pihak(p.penghutang) : '');
     openModal((tbl === 'Hutang' ? 'Pembayaran Hutang ' : 'Penerimaan Piutang ') + id,
       '<table class="t pr-kv cc-info"><tbody>' +
-      '<tr><td>' + (tbl === 'Hutang' ? 'Supplier' : 'Penghutang') + '</td><td><strong>' + esc(pihak) + '</strong></td><td>Tanggal</td><td>' + esc(fmtId(p.tanggal)) + '</td></tr>' +
+      '<tr><td>' + (tbl === 'Hutang' ? 'Supplier' : 'Jenis / Penghutang') + '</td><td><strong>' + esc(pihak) + '</strong></td><td>Tanggal</td><td>' + esc(fmtId(p.tanggal)) + '</td></tr>' +
       '<tr><td>Keterangan</td><td colspan="3">' + esc(p.keterangan) + '</td></tr>' +
       '<tr><td>Nominal</td><td><strong>' + esc(rp(rpNum(p.nominal))) + '</strong></td><td>Jatuh tempo</td><td>' + esc(p.jatuh_tempo ? fmtId(p.jatuh_tempo) : '-') + '</td></tr>' +
       '<tr><td>Terbayar</td><td>' + esc(rp(rpNum(p.terbayar))) + '</td><td>Sisa</td><td><strong class="' + (sisa ? 'neg' : 'pos') + '">' + esc(rp(sisa)) + '</strong> ' + statusBadge(p) + '</td></tr></tbody></table>' +
@@ -1668,14 +1683,14 @@
       return jenisList(list, root).map(j => node(j.kode, j.nama, (bj[j.kode] || {}).n || 0, (bj[j.kode] || {}).t || 0,
         subList(list, j.kode).map(s => Object.assign(node(s.kode, s.nama, (bs[s.kode] || {}).n || 0, (bs[s.kode] || {}).t || 0), { go: dbk, f: { jenis: s.kode } }))));
     };
-    const pTree = (rows, f, dbk) => { const o = agg(rows, f); return Object.keys(o).sort((x, y) => o[y].t - o[x].t).map(c => Object.assign(node(c, lbl.pihak(c), o[c].n, o[c].t, null, 'sisa ' + rp(o[c].s)), { go: dbk, f: { pihak: c } })); };
+    const pTree = (rows, f, dbk) => { const o = agg(rows, f); return Object.keys(o).sort((x, y) => o[y].t - o[x].t).map(c => Object.assign(node(c, pfLbl(dbk)(c), o[c].n, o[c].t, null, 'sisa ' + rp(o[c].s)), { go: dbk, f: { pihak: c } })); };
     const bt = agg(pd, 'kode_tarif');
     const cat = (c, kids, rows, extra) => node(c, lbl.kat(c), rows.length, sumN(rows), kids, extra);
     return [
       cat('F.01', jTree(D.jpendapatan, 'F.01', pd, 'pdp'), pd),
       cat('F.02', jTree(D.jpengeluaran, 'F.02', pg, 'pgl'), pg),
       cat('F.03', pTree(ht, 'supplier', 'htg'), ht, 'sisa ' + rp(ht.reduce((s, r) => s + sisaOf(r), 0))),
-      cat('F.04', pTree(pt, 'penghutang', 'ptg'), pt, 'sisa ' + rp(pt.reduce((s, r) => s + sisaOf(r), 0))),
+      cat('F.04', pTree(pt, 'kode_jenis', 'ptg'), pt, 'sisa ' + rp(pt.reduce((s, r) => s + sisaOf(r), 0))),
       cat('F.05', D.tarif.slice().sort(cmpKode('kode')).map(t => node(t.kode, t.nama, (bt[t.kode] || {}).n || 0, (bt[t.kode] || {}).t || 0)), pd, 'pendapatan per jenis tarif')
     ];
   }
@@ -1849,9 +1864,27 @@
   };
   const lpRingkas = S => S.per.mode === 'harbln' || S.per.mode === 'blnthn';
   function lapModel(k) {
-    const m = lapModel0(k), t = lpFTxt(lpState(k));
+    const m = lpShift(k, lapModel0(k)), t = lpFTxt(lpState(k));
     if (t) m.grpTxt = (m.grpTxt || '') + ' · ' + t;
     return m;
+  }
+  // Rev 16: laporan pendapatan harian (periode Harian / Harian dalam sebulan) dirinci per shift: Pagi, Siang, Total dalam satu tabel
+  function lpShift(k, full) {
+    const S = lpState(k);
+    if (k !== 'pdp' || isMtx(S.per) || S.grp === 'shift' || S.grp === 'rinci' || (S.per.mode !== 'hari' && S.per.mode !== 'harbln') || !full.head) return full;
+    const ni = full.head.findIndex(h => h.h === 'Nominal (Rp)');
+    if (ni < 0) return full;
+    const [a, b] = perRange(S.per), lama = inRange(live('pendapatan'), a, b).some(r => !r._pend && !r.shift);
+    // kunci baris = baris induk terakhir (sec/jen) + kode/uraian baris itu, agar sub dengan kode sama di induk berbeda tidak tertukar
+    const keys = rows => { let ctx = ''; return rows.map(r => { const kk = (r.cls || '') + '|' + r.c.slice(1, ni).filter(v => typeof v === 'string').join('|'); if (r.cls === 'sec' || r.cls === 'jen') { ctx = kk; return kk; } return r.cls === 'tot' ? kk : ctx + '>' + kk; }); };
+    const part = sh => { const o = {}, M = lapModel0(k, sh), K = keys(M.rows); M.rows.forEach((r, i) => { o[K[i]] = r.c[ni]; }); return o; };
+    const parts = ['Pagi', 'Siang'].concat(lama ? ['-'] : []).map(part);
+    const H = (h) => ({ h: h, n: true });
+    full.head.splice(ni, 1, H('Shift Pagi (Rp)'), H('Shift Siang (Rp)'), ...(lama ? [H('Tanpa Shift (Rp)')] : []), H('Total (Rp)'));
+    const FK = keys(full.rows);
+    full.rows.forEach((r, i) => { const v = r.c[ni], kk = FK[i]; r.c.splice(ni, 1, ...parts.map(o => typeof v === 'number' ? (o[kk] || 0) : v), v); });
+    full.grpTxt = (full.grpTxt || '') + ' · dirinci per shift';
+    return full;
   }
   // Rev 15: susunan jenis pelayanan -> jenis tarif (tarif dari transaksi; dengan nol = juga tarif bawaan sub jenisnya)
   function lpTarifTree(rows, list, root, ok, nol) {
@@ -1865,10 +1898,10 @@
       return { kode: j.kode, nama: j.nama, n: x.n, t: x.t, by: x.by, tarif: tarif.sort(natCmp) };
     });
   }
-  function lapModel0(k) {
+  function lapModel0(k, only) {
     const S = lpState(k), [a, b, perTxt] = perRange(S.per), ty = TY[k];
     const dk = DEFS[ty.t].dk, list = k === 'pdp' ? D.jpendapatan : D.jpengeluaran, root = ty.kode;
-    const ok = lpOk(S), rows = inRange(live(dk), a, b).filter(r => !r._pend && ok.j(r.kode_jenis) && ok.s(r.kode_sub));
+    const ok = lpOk(S), rows = inRange(live(dk), a, b).filter(r => !r._pend && ok.j(r.kode_jenis) && ok.s(r.kode_sub) && (!only || (only === '-' ? !r.shift : r.shift === only)));
     const T = sumN(rows), N = rows.length;
     const H = (h, n) => ({ h: h, n: !!n });
     const out = { perTxt: perTxt, grpTxt: (LP_GRP[k].find(g => g.v === S.grp) || {}).l, rows: [] };
@@ -2034,16 +2067,16 @@
     const rows = inRange(live(DEFS[ty.t].dk), a, b).filter(r => !r._pend && (!S.pihak || r[pf] === S.pihak) && (!S.status || (S.status === 'tempo' ? lewatTempo(r) : r.status === S.status)));
     const H = (h, n) => ({ h: h, n: !!n });
     const m = { head: [H('No'), H('Tanggal'), H('No. Transaksi'), H('Keterangan'), H('Jatuh Tempo'), H('Nominal (Rp)', 1), H('Terbayar (Rp)', 1), H('Sisa (Rp)', 1), H('Status')], rows: [],
-      perTxt: perTxt + (S.status ? ' · ' + (S.status === 'tempo' ? 'Lewat jatuh tempo' : S.status) : ' · Semua status') + (S.pihak ? ' · ' + lbl.pihak(S.pihak) : '') };
+      perTxt: perTxt + (S.status ? ' · ' + (S.status === 'tempo' ? 'Lewat jatuh tempo' : S.status) : ' · Semua status') + (S.pihak ? ' · ' + pfLbl(k)(S.pihak) : '') };
     if (isMtx(S.per)) {
-      const mm = mtxModel(S.per, k === 'htg' ? 'Supplier' : 'Penghutang', m.perTxt);
+      const mm = mtxModel(S.per, pfNama(k), m.perTxt), PL = pfLbl(k), PT = k === 'ptg' ? (c => c) : pihakTop;
       const ag = mtxAgg(S.per, rows, r => r[pf]), tops = {};
-      Object.keys(ag).forEach(c => { const t = pihakTop(c); (tops[t] = tops[t] || []).push(c); });
+      Object.keys(ag).forEach(c => { const t = PT(c); (tops[t] = tops[t] || []).push(c); });
       Object.keys(tops).sort(natCmp).forEach((t, i) => {
         const L = tops[t].sort(natCmp), sum = {};
         L.forEach(c => Object.keys(ag[c]).forEach(x => { sum[x] = (sum[x] || 0) + ag[c][x]; }));
-        mm.rows.push(mtxRow(mm, 'sec', letter(i), t, lbl.pihak(t), sum));
-        L.filter(c => c !== t).forEach((c, x) => mm.rows.push(mtxRow(mm, '', String(x + 1), c, lbl.pihak(c), ag[c])));
+        mm.rows.push(mtxRow(mm, 'sec', letter(i), t, PL(t), sum));
+        L.filter(c => c !== t).forEach((c, x) => mm.rows.push(mtxRow(mm, '', String(x + 1), c, PL(c), ag[c])));
       });
       mm.rows.push(mtxRow(mm, 'tot', '', '', 'TOTAL ' + ty.judul.toUpperCase() + ' BARU', mtxAgg(S.per, rows, () => 'T').T));
       const ids = {}; live(DEFS[ty.t].dk).forEach(r => { if (!S.pihak || r[pf] === S.pihak) ids[r.id] = 1; });
@@ -2054,13 +2087,14 @@
     const g = {};
     rows.forEach(r => { (g[r[pf]] = g[r[pf]] || []).push(r); });
     let TN = 0, TB = 0, TS = 0;
-    Object.keys(g).sort((x, y) => lbl.pihak(x).localeCompare(lbl.pihak(y))).forEach((c, i) => {
+    const PL2 = pfLbl(k);
+    Object.keys(g).sort((x, y) => PL2(x).localeCompare(PL2(y))).forEach((c, i) => {
       const L = g[c].sort((x, y) => x.tanggal.localeCompare(y.tanggal));
       const n = sumN(L), byr = L.reduce((s, r) => s + rpNum(r.terbayar), 0), sisa = L.reduce((s, r) => s + sisaOf(r), 0);
       TN += n; TB += byr; TS += sisa;
-      m.rows.push({ cls: 'sec', c: [letter(i), '', c, lbl.pihak(c), '', n, byr, sisa, L.filter(r => r.status === 'Lunas').length + '/' + L.length + ' lunas'] });
+      m.rows.push({ cls: 'sec', c: [letter(i), '', c, PL2(c), '', n, byr, sisa, L.filter(r => r.status === 'Lunas').length + '/' + L.length + ' lunas'] });
       L.forEach((r, x) => {
-        m.rows.push({ c: [String(x + 1), fmtShort(r.tanggal), r.id, r.keterangan, r.jatuh_tempo ? fmtShort(r.jatuh_tempo) : '-', rpNum(r.nominal), rpNum(r.terbayar), sisaOf(r), r.status + (lewatTempo(r) ? ' (lewat tempo)' : '') + (k === 'htg' && r.tenor ? ' · ' + kreditTxt(r) : '')] });
+        m.rows.push({ c: [String(x + 1), fmtShort(r.tanggal), r.id, r.keterangan + (k === 'ptg' && r.penghutang ? ' · ' + lbl.pihak(r.penghutang) : ''), r.jatuh_tempo ? fmtShort(r.jatuh_tempo) : '-', rpNum(r.nominal), rpNum(r.terbayar), sisaOf(r), r.status + (lewatTempo(r) ? ' (lewat tempo)' : '') + (k === 'htg' && r.tenor ? ' · ' + kreditTxt(r) : '')] });
         if (S.cicil) D.cicilan.filter(cc => cc.jenis === ty.t && cc.ref_id === r.id).sort((p, q) => p.tanggal.localeCompare(q.tanggal)).forEach(cc => m.rows.push({ cls: 'sub', c: ['', fmtShort(cc.tanggal), cc.id, '↳ ' + (k === 'htg' ? 'Pembayaran' : 'Penerimaan') + (cc.keterangan ? ': ' + cc.keterangan : '') + (cc.penyimpanan ? ' (' + lbl.simpan(cc.penyimpanan) + ')' : ''), '', '', rpNum(cc.nominal), '', ''] }));
       });
     });
@@ -2073,7 +2107,7 @@
       (menuOk(ty.t, 'C') ? '<button class="btn btn-outline btn-sm" data-act="lh-csv" data-k="' + k + '">⬇️ CSV</button><button class="btn btn-primary btn-sm" data-act="lh-print" data-k="' + k + '">🖨️ Cetak</button>' : '') +
       '</div></div><div class="panel-body"><div class="filters">' + perHtml(S.per, ['semua', 'bln', 'thn', 'rentang', 'mhar', 'mbln']) +
       fltSel('lh_status', 'Status', [{ v: 'Belum Lunas', l: 'Belum Lunas' }, { v: 'Lunas', l: 'Lunas' }, { v: 'tempo', l: 'Lewat jatuh tempo' }], S.status, 'Semua status') +
-      fltSel('lh_pihak', k === 'htg' ? 'Supplier' : 'Penghutang', pihakOpts(k === 'ptg' ? 'O.08' : ''), S.pihak, 'Semua') +
+      fltSel('lh_pihak', pfNama(k), pfOpts(k), S.pihak, 'Semua') +
       (isMtx(S.per) ? '' : '<div class="fg"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="lh_cicil"' + (S.cicil ? ' checked' : '') + '> Tampilkan rincian cicilan</label></div>') + '</div><div id="lapBody"></div></div></div>';
     wirePer(S.per, () => renderLapHP(k), () => renderLapHPBody(k));
     $('#lh_status').addEventListener('change', e => { S.status = e.target.value; renderLapHPBody(k); });
@@ -2477,7 +2511,7 @@
     const def = DEFS[t], S = msState(t);
     state.mTbl = t;
     const note = t === 'Penyimpanan' ? '<div class="note-box" style="margin-bottom:12px">Daftar tempat penyimpanan uang (Kas, Bank, BPJS, dan lainnya). Bisa ditambah, diubah, dan dihapus sesuai kebutuhan. Penyimpanan yang sudah dipakai data tidak dapat dihapus.</div>'
-      : t === 'Pihak' ? '<div class="note-box" style="margin-bottom:12px">Supplier dipilih pada Pengeluaran dan Hutang. Penghutang (piutang) ditaruh di kategori <b>O.08 PENGHUTANG</b> atau kategori lain sesuai kebutuhan.</div>'
+      : t === 'Pihak' ? '<div class="note-box" style="margin-bottom:12px">Supplier dipilih pada Pengeluaran dan Hutang. Piutang tidak lagi memakai Pihak Ketiga, melainkan master <b>Jenis Piutang</b> (Modul › Keuangan).</div>'
       : t === 'Tarif' ? '<div class="note-box" style="margin-bottom:12px">Jenis tarif dipilih pada setiap baris Input Pendapatan. Nominal pendapatan tetap diisi manual; nominal bawaan hanya pengisi awal.</div>' : '';
     $('#view').innerHTML =
       '<div class="panel"><div class="panel-head"><h4>' + def.icon + ' ' + esc(def.title) + '</h4><div class="btn-row">' +
