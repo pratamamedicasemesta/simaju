@@ -289,6 +289,10 @@
     #printArea tr{page-break-inside:avoid}
     #printArea .pr-signs{display:flex;justify-content:space-between;margin-top:30px;page-break-inside:avoid;font-size:12px}
     #printArea .pr-sign{width:42%;text-align:center}
+    #printArea .pr-signs4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px;page-break-inside:avoid;font-size:11.5px}
+    #printArea .pr-signs4 .pr-sign{width:auto}#printArea .pr-signs4 .pr-line{width:80%}
+    #printArea .pr-tgl4{text-align:right;margin-top:18px;font-size:12px}
+    #printArea .pr-pb{page-break-before:always}
     #printArea .pr-space{height:64px}
     #printArea .pr-line{border-top:1px solid #000;width:46%;margin:0 auto 3px}
     #printArea .pr-kv{margin:2px 0 8px}#printArea .pr-kv td{border:none;padding:1px 4px}#printArea .pr-list div{padding:2px 0}
@@ -520,7 +524,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 16, NEED_CODE_REV = 8;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 17, NEED_CODE_REV = 9;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -556,19 +560,20 @@
     del: k => { try { sessionStorage.removeItem(k); } catch (e) {} }
   };
   const state = { token: store.get('SIMAJU_TOKEN'), me: null, route: 'dashboard', draft: null, from: '' };
-  const emptyD = () => ({ kategori: [], jpendapatan: [], jpengeluaran: [], tarif: [], penyimpanan: [], pihak: [], pendapatan: [], pengeluaran: [], hutang: [], piutang: [], cicilan: [], rab: [], jpiutang: [], petugas: [], users: [], pegawai: [], settings: {}, dataDari: '' });
+  const emptyD = () => ({ kategori: [], jpendapatan: [], jpengeluaran: [], tarif: [], penyimpanan: [], pihak: [], pendapatan: [], pengeluaran: [], hutang: [], piutang: [], cicilan: [], rab: [], jpiutang: [], neraca: [], petugas: [], users: [], pegawai: [], settings: {}, dataDari: '' });
   const D = emptyD();
   const RANGE_DK = ['pendapatan', 'pengeluaran'];
   const isAdmin = () => !!state.me && state.me.role === 'Admin';
 
   /* ====================== HAK AKSES (cermin server; server tetap yang memutuskan) ====================== */
-  const MENU_FLAGS = { Pendapatan: 'LICED', Pengeluaran: 'LICED', Hutang: 'LICED', Piutang: 'LICED', LabaRugi: 'LC', Analisis: 'LC', Pengorganisasian: 'LC', Keuangan: 'LICED', Pihak: 'LICED', RAB: 'LIC', Realisasi: 'LC' };
+  const MENU_FLAGS = { Pendapatan: 'LICED', Pengeluaran: 'LICED', Hutang: 'LICED', Piutang: 'LICED', LabaRugi: 'LC', Analisis: 'LC', Pengorganisasian: 'LC', Keuangan: 'LICED', Pihak: 'LICED', RAB: 'LIC', Realisasi: 'LC', Neraca: 'LICED' };
   const MENU_NAMA = {
     Pendapatan: 'F.01 Pendapatan (Input, Database, Laporan)', Pengeluaran: 'F.02 Pengeluaran (Input, Database, Laporan, nota)',
     Hutang: 'F.03 Hutang (Ubah = juga mencatat cicilan)', Piutang: 'F.04 Piutang (Ubah = juga mencatat cicilan)',
     LabaRugi: 'Laporan Laba Rugi', Analisis: 'Analisis Keuntungan', Pengorganisasian: 'Pengorganisasian (telusur data per kode)',
     Keuangan: 'Master Keuangan (F.01 - F.05, Penyimpanan)', Pihak: 'Master Pihak Ketiga (supplier, penghutang)',
-    RAB: 'RAB / Rencana Anggaran (Tambah = input & revisi)', Realisasi: 'Laporan Realisasi (RAB vs pendapatan / pengeluaran)'
+    RAB: 'RAB / Rencana Anggaran (Tambah = input & revisi)', Realisasi: 'Laporan Realisasi (RAB vs pendapatan / pengeluaran)',
+    Neraca: 'Laporan Neraca (Tambah/Ubah/Hapus = data manual: modal, saldo kas, persediaan, aset)'
   };
   const FLAG_NAMA = { L: 'Lihat', I: 'Tambah', C: 'Cetak', E: 'Ubah', D: 'Hapus' };
   const FLAG_URUT = ['L', 'I', 'C', 'E', 'D'];
@@ -879,6 +884,7 @@
   const petugasList = () => (D.petugas && D.petugas.length ? D.petugas : D.users) || [];
   const petugasNama = u => { const x = petugasList().find(p => p.username === u); return u ? (x ? x.nama : u) : '-'; };
   const petugasOpts = it => { const L = petugasList().map(p => ({ v: p.username, l: p.nama + ' (' + p.username + ')' })); if (it && it.petugas && !L.some(o => o.v === it.petugas)) L.push({ v: it.petugas, l: it.petugas + ' (akun sudah dihapus)' }); return L; };
+  const potOf = r => rpNum(r.ppn) + rpNum(r.pph) + rpNum(r.pot_lain);   // Rev 17: total potongan pengeluaran
   const sisaOf = r => Math.max(0, rpNum(r.nominal) - rpNum(r.terbayar));
   // Rev 11: hutang kredit (tenor bulanan). Status cicilan bulan ym dihitung dari semua pembayaran hutang itu di bulan tsb (lewat Pengeluaran maupun manual).
   const TGL_OPTS = () => Array.from({ length: 31 }, (_, i) => ({ v: String(i + 1), l: 'Tgl ' + (i + 1) }));
@@ -997,6 +1003,9 @@
         { n: 'id_hutang', l: 'Hutang yang dibayar', t: 'select', dependsOn: 'supplier_hutang', ph: '— Pilih hutang —', opts: r => hutangOpts(r.supplier_hutang, r.id) },
         { n: 'no_nota', l: 'No. Nota', hint: 'Bila Supplier Hutang diisi, terisi otomatis dari nota hutang yang dibayar.' },
         { n: 'penyimpanan', l: 'Sumber Dana', t: 'select', opts: simpanOpts, ph: '— Tidak diisi —' },
+        { n: 'ppn', l: 'PPN (Rp)', t: 'rp', hint: 'Opsional. Jumlah = Nominal - PPN - PPH - Potongan lain.' },
+        { n: 'pph', l: 'PPH (Rp)', t: 'rp' },
+        { n: 'pot_lain', l: 'Potongan Lain (Rp)', t: 'rp' },
         { n: 'nota', l: 'Upload Nota (JPG/PNG/PDF)', t: 'file', full: 1 }
       ]
     },
@@ -1192,7 +1201,7 @@
     const ks = Object.keys(TY);
     dd('INPUT', [['Transaksi', ks.map(k => ['in:' + k, TY[k].ico, TY[k].judul])], ['Perencanaan', [['rab', ICON.rab, 'RAB (Rencana Anggaran)']]]]);
     dd('DATABASE', [[null, ks.map(k => ['db:' + k, ICON.db, TY[k].judul])]]);
-    dd('LAPORAN', [['Data', ks.map(k => ['lp:' + k, ICON.lap, TY[k].judul])], ['Ringkasan', [['lp:lr', ICON.lr, 'Laba Rugi'], ['lp:an', ICON.an, 'Analisis Keuntungan'], ['lp:rl', ICON.rl, 'Realisasi']]]]);
+    dd('LAPORAN', [['Data', ks.map(k => ['lp:' + k, ICON.lap, TY[k].judul])], ['Pertanggungjawaban', [['lp:rb', '🧾', 'Rincian Belanja'], ['lp:sptb', '📋', 'SPTB']]], ['Ringkasan', [['lp:lr', ICON.lr, 'Laba Rugi'], ['lp:nr', '🏦', 'Neraca'], ['lp:an', ICON.an, 'Analisis Keuntungan'], ['lp:rl', ICON.rl, 'Realisasi']]]]);
     dd('MODUL', [[null, [['org', ICON.org, 'Pengorganisasian'], ['m:keu', ICON.keu, 'Keuangan'], ['m:pihak', ICON.pihak, 'Pihak Ketiga']]]]);
     dd('PENGATURAN', [[null, [['akun', ICON.akun, 'Manajemen Akun'], ['log', ICON.log, 'Log Histori'], ['pengaturan', ICON.pengaturan, 'Pengaturan']]]]);
     if (!isAdmin() && !any) h += '<div class="muted" style="padding:0 14px;display:flex;align-items:center;font-size:12.5px;color:#cbd5e1">Belum ada menu yang diaktifkan. Hubungi Admin.</div>';
@@ -1209,6 +1218,8 @@
     if (r === 'lp:lr') return menuOk('LabaRugi', 'L');
     if (r === 'lp:an') return menuOk('Analisis', 'L');
     if (r === 'lp:rl') return menuOk('Realisasi', 'L');
+    if (r === 'lp:rb' || r === 'lp:sptb') return menuOk('Pengeluaran', 'L');
+    if (r === 'lp:nr') return menuOk('Neraca', 'L');
     if (r === 'rab') return menuOk('RAB', 'L');
     if (r.indexOf('lp:') === 0) return !!TY[k] && menuOk(TY[k].t, 'L');
     if (r === 'org') return menuOk('Pengorganisasian', 'L');
@@ -1231,6 +1242,9 @@
     if (r.indexOf('db:') === 0) return ['Database ' + ty.judul, 'Seluruh data ' + ty.judul.toLowerCase() + (k === 'htg' || k === 'ptg' ? ' beserta status dan cicilan' : '')];
     if (r === 'lp:lr') return ['Laporan Laba Rugi', 'Bulanan: pendapatan, pengeluaran, hutang dan piutang'];
     if (r === 'rab') return ['RAB (Rencana Anggaran)', 'Target pendapatan dan anggaran pengeluaran setahun; setiap simpan menjadi revisi baru'];
+    if (r === 'lp:rb') return ['Laporan Rincian Belanja', 'Rincian pengeluaran per sub jenis (kode rekening) dalam sebulan, dengan PPN, PPH, dan potongan'];
+    if (r === 'lp:sptb') return ['Laporan SPTB', 'Surat pertanggungjawaban pengeluaran bulanan per jenis dan sub jenis F.02'];
+    if (r === 'lp:nr') return ['Laporan Neraca', 'Posisi aset, kewajiban, dan modal per akhir bulan, dibanding bulan sebelumnya'];
     if (r === 'lp:rl') return ['Laporan Realisasi', 'Capaian target pendapatan dan penyerapan anggaran pengeluaran terhadap RAB'];
     if (r === 'lp:an') return ['Analisis Keuntungan', 'Tren laba per bulan, margin, dan komposisi pendapatan / pengeluaran'];
     if (r.indexOf('lp:') === 0) return ['Laporan ' + ty.judul, 'Rekap ' + ty.judul.toLowerCase() + ' harian, bulanan, tahunan, atau rentang tanggal'];
@@ -1253,6 +1267,9 @@
     else if (r === 'lp:lr') renderLR();
     else if (r === 'lp:an') renderAnalisis();
     else if (r === 'lp:rl') renderRL();
+    else if (r === 'lp:rb') renderRB();
+    else if (r === 'lp:sptb') renderSPTB();
+    else if (r === 'lp:nr') renderNR();
     else if (r === 'rab') renderRAB();
     else if (r === 'lp:htg' || r === 'lp:ptg') renderLapHP(r.slice(3));
     else if (r.indexOf('lp:') === 0) renderLap(r.slice(3));
@@ -1349,7 +1366,10 @@
       { n: 'no_nota', h: 'No. Nota', t: 'txt', w: 110 },
       { n: 'id_hutang', h: 'Hutang yang dibayar', t: 'sel', opts: it => hutangOpts(it.supplier_hutang), ph: '— Pilih hutang —', w: 210 },
       { n: 'nota', h: 'Upload Nota', t: 'file', w: 190 },
-      { n: 'penyimpanan', h: 'Sumber Dana', t: 'sel', opts: simpanOpts, ph: '—', w: 120 }] },
+      { n: 'penyimpanan', h: 'Sumber Dana', t: 'sel', opts: simpanOpts, ph: '—', w: 120 },
+      { n: 'ppn', h: 'PPN', t: 'rp', w: 110 },
+      { n: 'pph', h: 'PPH', t: 'rp', w: 110 },
+      { n: 'pot_lain', h: 'Pot. Lain', t: 'rp', w: 110 }] },
     htg: { req: ['keterangan', 'nominal', 'kode_jenis', 'kode_sub', 'supplier'], cols: [
       { n: 'keterangan', h: 'Keterangan *', t: 'txt', w: 200 },
       { n: 'nominal', h: 'Nominal (Rp) *', t: 'rp', w: 140 },
@@ -1491,7 +1511,10 @@
       { h: 'No. Nota', v: r => esc(r.no_nota || '-'), c: r => r.no_nota },
       { h: 'Nota', v: notaLink, c: r => r.nota_url },
       { h: 'Sumber Dana', v: r => esc(lbl.simpan(r.penyimpanan)), c: r => r.penyimpanan ? lbl.simpan(r.penyimpanan) : '' },
-      { h: 'Nominal', cls: 'num', v: r => '<strong>' + esc(rp(rpNum(r.nominal))) + '</strong>', c: r => rpNum(r.nominal) }],
+      { h: 'Nominal', cls: 'num', v: r => '<strong>' + esc(rp(rpNum(r.nominal))) + '</strong>' + (potOf(r) ? '<br><small class="muted">' + ['ppn', 'pph', 'pot_lain'].filter(f => rpNum(r[f])).map(f => ({ ppn: 'PPN', pph: 'PPH', pot_lain: 'Pot' })[f] + ' ' + fmtNum(rpNum(r[f]))).join(' · ') + '<br>Jumlah ' + esc(fmtNum(rpNum(r.nominal) - potOf(r))) + '</small>' : ''), c: r => rpNum(r.nominal) },
+      { h: 'PPN', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.ppn))), c: r => rpNum(r.ppn) },
+      { h: 'PPH', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.pph))), c: r => rpNum(r.pph) },
+      { h: 'Pot. Lain', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.pot_lain))), c: r => rpNum(r.pot_lain) }],
     htg: [
       { h: 'Tanggal', cls: 'dt', v: r => esc(fmtShort(r.tanggal)), c: r => r.tanggal },
       { h: 'No. Transaksi', cls: 'kd', v: r => '<strong>' + esc(r.id) + '</strong>' + (r.id_pengeluaran ? '<br><small class="muted">dari ' + esc(r.id_pengeluaran) + '</small>' : ''), c: r => r.id },
@@ -1559,7 +1582,7 @@
   }
   function renderDbBody(k) {
     const box = $('#dbBody'); if (!box) return;
-    const ty = TY[k], S = dfState(k), rows = dbRows(k), cols = DBC[k];
+    const ty = TY[k], S = dfState(k), rows = dbRows(k), cols = DBC[k].filter(c => !c.hide);   // hide = hanya di CSV
     const hp = k === 'htg' || k === 'ptg';
     const pages = Math.max(1, Math.ceil(rows.length / PAGE));
     if (S.page > pages) S.page = pages;
@@ -1585,7 +1608,7 @@
     } catch (e) { showErr(e); }
   }
   function dbPrint(k) {
-    const ty = TY[k], cols = DBC[k];
+    const ty = TY[k], cols = DBC[k].filter(c => !c.hide);
     openPrintDlg({
       scope: ty.t, orient: 'landscape', title: 'DATABASE ' + ty.judul.toUpperCase(), ket: () => 'database (' + dbScope(k) + ')',
       build: (info, o) => {
@@ -2409,6 +2432,222 @@
       lapTable(m) + '<div class="note-box">' + esc(RL_NOTE) + '</div>';
   }
 
+
+  /* ====================== Rev 17: RINCIAN BELANJA & SPTB ====================== */
+  const blnOptsInput = v => '<div class="fg"><label for="' + v[0] + '">Bulan</label><input type="month" id="' + v[0] + '" class="form-control" value="' + esc(v[1]) + '"></div>';
+  // blok tanda tangan 4 orang: Mengetahui (ttd1), Menyetujui (ttd3), Pengelola Keuangan (ttd2), Yang Berhak Menerima (kosong)
+  function sign4Html(sg, o, st) {
+    sg = sg || {};
+    // jabatan mengikuti format klien; nama, NIK, dan gambar TTD diambil dari Pengaturan (penandatangan 1, 3, 2)
+    const blk = (role, t, jab, nik) => { t = t || {};
+      return '<div class="pr-sign"><div>' + (role ? esc(role) : '&nbsp;') + '</div><div>' + esc(jab) + '</div><div class="pr-space">' + (t.ttd ? '<img class="pr-ttd" alt="TTD" src="' + esc(t.ttd) + '">' : '') + '</div><div class="pr-line"></div><div><strong>' + (t.nama ? esc(t.nama) : '&nbsp;') + '</strong></div>' + (nik ? '<div>NIK. ' + (t.nip ? esc(t.nip) : '...................') + '</div>' : '') + '</div>'; };
+    return '<div class="pr-tgl4">' + esc((st && st.kota ? st.kota + ', ' : '') + fmtId(o.tgl)) + '</div><div class="pr-signs4">' +
+      blk('Mengetahui,', sg.left, 'Direktur', 1) + blk('Menyetujui,', sg.mid, 'Manajer Keuangan', 1) + blk('', sg.right, 'Pengelola Keuangan', 1) + blk('', null, 'Yang Berhak Menerima', 0) + '</div>';
+  }
+  const RBJ = { bln: today().slice(0, 7), sub: '' };
+  const subPglOpts = () => jenisList(D.jpengeluaran, 'F.02').map(j => ({ grp: j.kode + SEP + j.nama, items: subList(D.jpengeluaran, j.kode).map(x => ({ v: x.kode, l: x.kode + SEP + x.nama })) })).filter(g => g.items.length);
+  const pglBulan = ym => inRange(live('pengeluaran'), ym + '-01', lastDay(ym)).filter(r => !r._pend);
+  function rbModel(sub) {
+    const rows = pglBulan(RBJ.bln).filter(r => r.kode_sub === sub).sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id));
+    const m = { head: [{ h: 'No' }, { h: 'Tanggal' }, { h: 'Keterangan' }, { h: 'Nominal', n: 1 }, { h: 'PPN', n: 1 }, { h: 'PPH', n: 1 }, { h: 'Pot. Lain', n: 1 }, { h: 'Jumlah', n: 1 }], rows: [] };
+    const t = [0, 0, 0, 0, 0];
+    rows.forEach((r, i) => { const v = [rpNum(r.nominal), rpNum(r.ppn), rpNum(r.pph), rpNum(r.pot_lain)]; v.push(v[0] - v[1] - v[2] - v[3]); v.forEach((x, j) => { t[j] += x; }); m.rows.push({ c: [String(i + 1), fmtShort(r.tanggal), r.keterangan + (r.no_nota ? ' (nota ' + r.no_nota + ')' : '')].concat(v) }); });
+    m.rows.push({ cls: 'tot', c: ['', '', 'TOTAL'].concat(t) });
+    const sb = by(D.jpengeluaran, 'kode', sub) || { kode: sub, nama: sub }, jn = by(D.jpengeluaran, 'kode', sb.kode_induk) || { nama: '-' };
+    m.info = [['Jenis Pengeluaran', sb.nama], ['Jenis Biaya', jn.nama], ['Bulan', blnLabel(RBJ.bln)], ['Kode Rekening', sb.kode]];
+    m.n = rows.length; m.total = t;
+    return m;
+  }
+  const rbSubs = () => RBJ.sub ? [RBJ.sub] : [...new Set(pglBulan(RBJ.bln).map(r => r.kode_sub))].sort(natCmp);
+  const rbInfoHtml = m => '<table class="pr-kv rb-kv"><tbody>' + m.info.map(x => kvRow(x[0], x[1])).join('') + '</tbody></table>';
+  function renderRB() {
+    $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>🧾 Laporan Rincian Belanja</h4><div class="btn-row">' +
+      (menuOk('Pengeluaran', 'C') ? '<button class="btn btn-outline btn-sm" id="rbjCsv">⬇️ CSV</button><button class="btn btn-primary btn-sm" id="rbjPrint">🖨️ Cetak</button>' : '') + '</div></div><div class="panel-body"><div class="filters">' +
+      blnOptsInput(['rbj_bln', RBJ.bln]) + '<div class="fg" style="min-width:320px"><label for="rbj_sub">Jenis Pengeluaran (sub jenis / kode rekening)</label><select id="rbj_sub" class="form-control">' + optsHtml(subPglOpts(), RBJ.sub, 'Semua yang ada transaksinya (satu halaman per sub jenis)') + '</select></div>' +
+      '</div><div id="lapBody"></div></div></div>';
+    $('#rbj_bln').addEventListener('change', e => { if (!e.target.value) return; RBJ.bln = e.target.value; ensureRange(RBJ.bln + '-01').then(renderRBBody, showErr); renderRBBody(); });
+    $('#rbj_sub').addEventListener('change', e => { RBJ.sub = e.target.value; renderRBBody(); });
+    if ($('#rbjCsv')) $('#rbjCsv').addEventListener('click', () => call('getPrintInfo', 'Pengeluaran', 'CSV rincian belanja ' + RBJ.bln).then(() => {
+      const lines = []; rbSubs().forEach(sb => { const m = rbModel(sb); m.info.forEach(x => lines.push([x[0], x[1]])); lines.push(m.head.map(h => h.h)); lapCsvRows(m).forEach(l => lines.push(l)); lines.push([]); });
+      downloadCsv('rincian-belanja-' + RBJ.bln, ['Laporan Rincian Belanja', blnLabel(RBJ.bln)], lines); }, showErr));
+    if ($('#rbjPrint')) $('#rbjPrint').addEventListener('click', () => openPrintDlg({
+      scope: 'Pengeluaran', orient: 'portrait', title: 'LAPORAN RINCIAN BELANJA', ket: () => 'Rincian belanja ' + blnLabel(RBJ.bln) + (RBJ.sub ? ' ' + RBJ.sub : ''),
+      build: (info, o) => { const subs = rbSubs(); if (!subs.length) return kopHtml(info.settings, titleHtml(o.title), metaHtml('', o)) + '<p>Tidak ada pengeluaran pada bulan ini.</p>';
+        return subs.map((sb, i) => { const m = rbModel(sb); return '<div' + (i ? ' class="pr-pb"' : '') + '>' + kopHtml(info.settings, titleHtml(o.title), metaHtml('', o)) + rbInfoHtml(m) + lapTable(m, true) + sign4Html(info.signers, o, info.settings) + '</div>'; }).join(''); }
+    }));
+    ensureRange(RBJ.bln + '-01').then(renderRBBody, showErr);
+    renderRBBody();
+  }
+  function renderRBBody() {
+    const box = $('#lapBody'); if (!box) return;
+    const subs = rbSubs();
+    box.innerHTML = subs.length ? subs.map(sb => { const m = rbModel(sb); return '<div class="lk-title">RINCIAN BELANJA</div>' + rbInfoHtml(m) + lapTable(m) + '<div style="height:18px"></div>'; }).join('')
+      : '<div class="muted" style="padding:16px">Tidak ada pengeluaran pada ' + esc(blnLabel(RBJ.bln)) + (RBJ.sub ? ' untuk ' + esc(lbl.jk(RBJ.sub)) : '') + '.</div>';
+  }
+  // SPTB: semua jenis F.02 (F.02.01 dst), dirinci per sub jenis, subtotal per jenis, grand total
+  const SP = { bln: today().slice(0, 7), nol: false };
+  function sptbModel() {
+    const rows = pglBulan(SP.bln), o = {};
+    rows.forEach(r => { const x = o[r.kode_sub] || (o[r.kode_sub] = [0, 0, 0, 0]); x[0] += rpNum(r.nominal); x[1] += rpNum(r.ppn); x[2] += rpNum(r.pph); x[3] += rpNum(r.pot_lain); });
+    const val = x => x.concat([x[0] - x[1] - x[2] - x[3]]), add = (a, b) => a.map((v, i) => v + b[i]);
+    const m = { head: [{ h: 'No' }, { h: 'Kode Rekening' }, { h: 'Uraian' }, { h: 'Nominal', n: 1 }, { h: 'PPN', n: 1 }, { h: 'PPH', n: 1 }, { h: 'Pot. Lain', n: 1 }, { h: 'Jumlah', n: 1 }], rows: [] };
+    let G = [0, 0, 0, 0, 0]; const pakai = {};
+    jenisList(D.jpengeluaran, 'F.02').forEach((j, i) => {
+      const subs = subList(D.jpengeluaran, j.kode); let S = [0, 0, 0, 0, 0];
+      m.rows.push({ cls: 'sec', c: [letter(i), j.kode, j.nama, '', '', '', '', ''] });
+      subs.filter(sb => SP.nol || o[sb.kode]).forEach((sb, x) => { pakai[sb.kode] = 1; const v = val(o[sb.kode] || [0, 0, 0, 0]); S = add(S, v); m.rows.push({ cls: 'sub', c: [String(x + 1), sb.kode, sb.nama].concat(v) }); });
+      subs.forEach(sb => { pakai[sb.kode] = 1; });
+      m.rows.push({ cls: 'jen', c: ['', '', 'Jumlah ' + j.nama].concat(S) }); G = add(G, S);
+    });
+    Object.keys(o).filter(c => !pakai[c]).forEach(c => { const v = val(o[c]); G = add(G, v); m.rows.push({ cls: 'sub', c: ['', c, c + ' (kode tidak ada di master)'].concat(v) }); });
+    m.rows.push({ cls: 'tot', c: ['', '', 'GRAND TOTAL'].concat(G) });
+    m.total = G; m.n = rows.length;
+    return m;
+  }
+  function renderSPTB() {
+    $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>📋 Laporan SPTB</h4><div class="btn-row">' +
+      (menuOk('Pengeluaran', 'C') ? '<button class="btn btn-outline btn-sm" id="spCsv">⬇️ CSV</button><button class="btn btn-primary btn-sm" id="spPrint">🖨️ Cetak</button>' : '') + '</div></div><div class="panel-body"><div class="filters">' +
+      blnOptsInput(['sp_bln', SP.bln]) + '<div class="fg"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="sp_nol"' + (SP.nol ? ' checked' : '') + '> Tampilkan semua sub jenis (termasuk yang 0)</label></div>' +
+      '</div><div id="lapBody"></div></div></div>';
+    $('#sp_bln').addEventListener('change', e => { if (!e.target.value) return; SP.bln = e.target.value; ensureRange(SP.bln + '-01').then(renderSPBody, showErr); renderSPBody(); });
+    $('#sp_nol').addEventListener('change', e => { SP.nol = e.target.checked; renderSPBody(); });
+    if ($('#spCsv')) $('#spCsv').addEventListener('click', () => call('getPrintInfo', 'Pengeluaran', 'CSV SPTB ' + SP.bln).then(() => { const m = sptbModel(); downloadCsv('sptb-' + SP.bln, m.head.map(h => h.h), lapCsvRows(m)); }, showErr));
+    if ($('#spPrint')) $('#spPrint').addEventListener('click', () => openPrintDlg({
+      scope: 'Pengeluaran', orient: 'portrait', title: 'SURAT PERTANGGUNGJAWABAN PENGELUARAN (SPTB)', ket: () => 'SPTB ' + blnLabel(SP.bln),
+      build: (info, o) => kopHtml(info.settings, titleHtml(o.title), metaHtml('Bulan ' + blnLabel(SP.bln), o)) + lapTable(sptbModel(), true) + sign4Html(info.signers, o, info.settings)
+    }));
+    ensureRange(SP.bln + '-01').then(renderSPBody, showErr);
+    renderSPBody();
+  }
+  function renderSPBody() {
+    const box = $('#lapBody'); if (!box) return;
+    const m = sptbModel();
+    box.innerHTML = '<div class="lk-title">LAPORAN SPTB</div><div class="muted" style="text-align:center;margin-bottom:10px">Bulan ' + esc(blnLabel(SP.bln)) + ' · ' + m.n + ' transaksi pengeluaran</div>' + lapTable(m);
+  }
+
+  /* ====================== Rev 17: NERACA ====================== */
+  const NR_POS = { MODAL_AWAL: 'Modal awal', SALDO_KAS: 'Saldo awal kas/bank', PERSEDIAAN: 'Persediaan obat & BHP', ASET_TETAP: 'Aset tetap', ASET_LAIN: 'Aset lain', KEWAJIBAN_LAIN: 'Kewajiban lain' };
+  const NR = { bln: today().slice(0, 7) };
+  // entri terakhir (per ref) untuk pos tertentu dengan tanggal <= akhir
+  function nrLatest(pos, akhir) {
+    const o = {};
+    D.neraca.filter(r => r.pos === pos && r.tanggal <= akhir).forEach(r => { const k = r.ref || ''; const x = o[k]; if (!x || r.tanggal > x.tanggal || (r.tanggal === x.tanggal && String(r.dibuat_pada) > String(x.dibuat_pada))) o[k] = r; });
+    return Object.keys(o).sort(natCmp).map(k => o[k]);
+  }
+  function nrCalc(akhir) {
+    const modal = nrLatest('MODAL_AWAL', akhir)[0] || null, start = modal ? modal.tanggal : '';
+    const kasE = {}; nrLatest('SALDO_KAS', akhir).forEach(r => { kasE[r.ref] = r; });
+    const kas = {}, sejak = c => kasE[c] ? kasE[c].tanggal : start;
+    const flow = (c, tgl, v) => { c = c || '-'; const d0 = sejak(c); if (tgl > akhir || (d0 && tgl <= d0)) return; kas[c] = (kas[c] || 0) + v; };
+    live('pendapatan').filter(r => !r._pend).forEach(r => flow(r.penyimpanan, r.tanggal, rpNum(r.nominal)));
+    live('pengeluaran').filter(r => !r._pend).forEach(r => flow(r.penyimpanan, r.tanggal, -rpNum(r.nominal)));
+    D.cicilan.forEach(c => { if (c.jenis === 'Piutang') flow(c.penyimpanan, c.tanggal, rpNum(c.nominal)); else if (!c.id_pengeluaran) flow(c.penyimpanan, c.tanggal, -rpNum(c.nominal)); });
+    Object.keys(kasE).forEach(c => { kas[c] = (kas[c] || 0) + rpNum(kasE[c].nominal); });
+    const sisa = (dk, j) => { const paid = {}; D.cicilan.forEach(c => { if (c.jenis === j && c.tanggal <= akhir) paid[c.ref_id] = (paid[c.ref_id] || 0) + rpNum(c.nominal); });
+      return live(dk).filter(r => !r._pend && r.tanggal <= akhir).reduce((t, r) => t + Math.max(0, rpNum(r.nominal) - (paid[r.id] || 0)), 0); };
+    const snap = pos => nrLatest(pos, akhir).map(r => ({ ref: r.ref, v: rpNum(r.nominal), tgl: r.tanggal }));
+    const lrDari = start ? addDays(start, 1) : akhir.slice(0, 4) + '-01-01';
+    const lr = lrDari <= akhir ? lrCalc(lrDari, akhir).bersih : 0;
+    return { kas: kas, piut: sisa('piutang', 'Piutang'), hut: sisa('hutang', 'Hutang'), pers: snap('PERSEDIAAN'), aset: snap('ASET_TETAP'), asetL: snap('ASET_LAIN'), kewL: snap('KEWAJIBAN_LAIN'), modal: modal ? rpNum(modal.nominal) : 0, start: start, lr: lr, lrDari: lrDari };
+  }
+  function nrModel() {
+    const a1 = lastDay(NR.bln), pv = addDays(NR.bln + '-01', -1).slice(0, 7), a0 = lastDay(pv), X = nrCalc(a1), Y = nrCalc(a0);
+    const m = { head: [{ h: 'No' }, { h: 'Uraian' }, { h: 'Per ' + fmtId(a1), n: 1 }, { h: 'Per ' + fmtId(a0), n: 1 }], rows: [], X: X };
+    const row = (cls, no, t, a, b) => m.rows.push({ cls: cls, c: [no, t, a, b] });
+    const sumL = L => L.reduce((t, x) => t + x.v, 0), sumO = o => Object.keys(o).reduce((t, k) => t + o[k], 0);
+    const refs = (k1, k2) => [...new Set(Object.keys(k1).concat(Object.keys(k2)))].sort(natCmp);
+    const lst = (A, B) => { const o = {}; A.forEach(x => { (o[x.ref || ''] = o[x.ref || ''] || [0, 0])[0] = x.v; }); B.forEach(x => { (o[x.ref || ''] = o[x.ref || ''] || [0, 0])[1] = x.v; }); return o; };
+    row('sec', 'A', 'ASET', '', '');
+    row('jen', '1', 'Kas dan Bank', sumO(X.kas), sumO(Y.kas));
+    refs(X.kas, Y.kas).forEach(c => row('sub', '', c === '-' ? 'Sumber dana belum diisi' : lbl.simpan(c), X.kas[c] || 0, Y.kas[c] || 0));
+    row('jen', '2', 'Piutang (belum lunas)', X.piut, Y.piut);
+    row('jen', '3', 'Persediaan obat & BHP', sumL(X.pers), sumL(Y.pers));
+    row('jen', '4', 'Aset tetap', sumL(X.aset), sumL(Y.aset));
+    const la = lst(X.aset, Y.aset); Object.keys(la).sort(natCmp).forEach(k => row('sub', '', k || 'Aset tetap', la[k][0], la[k][1]));
+    if (X.asetL.length || Y.asetL.length) { row('jen', '5', 'Aset lain', sumL(X.asetL), sumL(Y.asetL)); const lb = lst(X.asetL, Y.asetL); Object.keys(lb).sort(natCmp).forEach(k => row('sub', '', k || 'Aset lain', lb[k][0], lb[k][1])); }
+    const TA = [X, Y].map(Z => sumO(Z.kas) + Z.piut + sumL(Z.pers) + sumL(Z.aset) + sumL(Z.asetL));
+    row('tot', '', 'JUMLAH ASET', TA[0], TA[1]);
+    row('sec', 'B', 'KEWAJIBAN', '', '');
+    row('jen', '1', 'Hutang (belum lunas)', X.hut, Y.hut);
+    if (X.kewL.length || Y.kewL.length) { row('jen', '2', 'Kewajiban lain', sumL(X.kewL), sumL(Y.kewL)); const lk = lst(X.kewL, Y.kewL); Object.keys(lk).sort(natCmp).forEach(k => row('sub', '', k || 'Kewajiban lain', lk[k][0], lk[k][1])); }
+    const TK = [X, Y].map(Z => Z.hut + sumL(Z.kewL));
+    row('tot', '', 'JUMLAH KEWAJIBAN', TK[0], TK[1]);
+    row('sec', 'C', 'MODAL', '', '');
+    row('jen', '1', 'Modal awal' + (X.start ? ' (per ' + fmtShort(X.start) + ')' : ''), X.modal, Y.modal);
+    row('jen', '2', 'Laba / rugi sejak ' + fmtShort(X.lrDari), X.lr, Y.lr);
+    const TM = [X.modal + X.lr, Y.modal + Y.lr];
+    row('tot', '', 'JUMLAH MODAL', TM[0], TM[1]);
+    row('tot', '', 'JUMLAH KEWAJIBAN + MODAL', TK[0] + TM[0], TK[1] + TM[1]);
+    row('sub', '', 'Selisih (Aset - Kewajiban - Modal), seharusnya 0', TA[0] - TK[0] - TM[0], TA[1] - TK[1] - TM[1]);
+    m.selisih = TA[0] - TK[0] - TM[0];
+    return m;
+  }
+  const NR_NOTE = 'Kas/Bank = saldo awal per tempat penyimpanan + pendapatan + penerimaan piutang - pengeluaran - pembayaran hutang manual setelah tanggal saldo awal. Piutang dan hutang = sisa belum lunas per akhir bulan. Persediaan, aset tetap, aset/kewajiban lain = nilai terakhir yang diisi di data manual. Laba/rugi = laba bersih (seperti Laporan Laba Rugi) sejak tanggal modal awal. Penyusutan aset belum dihitung. Selisih bukan 0 berarti data manual (modal awal, saldo, persediaan, aset) belum lengkap atau berubah tanpa transaksi.';
+  function renderNR() {
+    const canI = menuOk('Neraca', 'I');
+    $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>🏦 Laporan Neraca</h4><div class="btn-row">' +
+      (menuOk('Neraca', 'C') ? '<button class="btn btn-outline btn-sm" id="nrCsv">⬇️ CSV</button><button class="btn btn-primary btn-sm" id="nrPrint">🖨️ Cetak</button>' : '') + '</div></div><div class="panel-body"><div class="filters">' +
+      '<div class="fg"><label for="nr_bln">Per akhir bulan</label><input type="month" id="nr_bln" class="form-control" value="' + esc(NR.bln) + '"></div></div><div id="lapBody"></div></div></div>' +
+      '<div class="panel"><div class="panel-head"><h4>✍️ Data manual neraca</h4><div class="btn-row">' + (canI ? '<button class="btn btn-primary btn-sm" id="nrAdd">+ Tambah</button>' : '') + '</div></div><div class="panel-body">' +
+      '<div class="note-box" style="margin-bottom:10px">Isi sekali <b>Modal awal</b> dan <b>Saldo awal kas/bank</b> (per tempat penyimpanan) pada tanggal yang sama, misalnya akhir bulan sebelum mulai memakai SIMAJU. <b>Persediaan</b> dan <b>Aset tetap</b> diisi nilainya per tanggal (mis. hasil stok opname tiap akhir bulan); neraca memakai nilai terakhir sampai akhir bulan yang dipilih.</div>' +
+      '<div class="table-responsive"><table class="t tidy"><thead><tr><th>Tanggal</th><th>Pos</th><th>Rincian</th><th class="num">Nominal</th><th>Keterangan</th><th class="act">Aksi</th></tr></thead><tbody>' +
+      (D.neraca.length ? D.neraca.slice().sort((a, b) => b.tanggal.localeCompare(a.tanggal) || a.pos.localeCompare(b.pos)).map(r => '<tr><td class="dt">' + esc(fmtShort(r.tanggal)) + '</td><td>' + esc(NR_POS[r.pos] || r.pos) + '</td><td>' + esc(r.pos === 'SALDO_KAS' ? lbl.simpan(r.ref) : (r.ref || '-')) + '</td><td class="num">' + esc(rp(rpNum(r.nominal))) + '</td><td>' + esc(r.keterangan || '-') + '</td><td class="act">' +
+        (menuOk('Neraca', 'E') ? '<button type="button" class="btn btn-outline btn-sm btn-ic" data-nre="' + esc(r.id) + '" title="Ubah" aria-label="Ubah">✏️</button>' : '') + (menuOk('Neraca', 'D') ? '<button type="button" class="btn btn-danger btn-sm btn-ic" data-nrd="' + esc(r.id) + '" title="Hapus" aria-label="Hapus">🗑️</button>' : '') + '</td></tr>').join('')
+        : '<tr><td colspan="6" class="muted">Belum ada data manual. Tambahkan modal awal dan saldo awal kas/bank dulu.</td></tr>') + '</tbody></table></div></div></div>';
+    $('#nr_bln').addEventListener('change', e => { if (!e.target.value) return; NR.bln = e.target.value; nrLoad(); });
+    if ($('#nrAdd')) $('#nrAdd').addEventListener('click', () => nrForm(null));
+    $$('[data-nre]').forEach(b => b.addEventListener('click', () => nrForm(by(D.neraca, 'id', b.dataset.nre))));
+    $$('[data-nrd]').forEach(b => b.addEventListener('click', () => {
+      const r = by(D.neraca, 'id', b.dataset.nrd); if (!r) return;
+      Swal.fire({ title: 'Hapus data neraca?', html: esc((NR_POS[r.pos] || r.pos) + ' per ' + fmtId(r.tanggal) + ': ' + rp(rpNum(r.nominal))), icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc2626', confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal' })
+        .then(async x => { if (!x || !x.isConfirmed) return; try { const res = await call('deleteNeraca', r.id); applyData(res.data); toast('Data neraca dihapus'); renderNR(); } catch (err) { showErr(err); } });
+    }));
+    if ($('#nrCsv')) $('#nrCsv').addEventListener('click', () => call('getPrintInfo', 'Neraca', 'CSV neraca ' + NR.bln).then(() => { const m = nrModel(); downloadCsv('neraca-' + NR.bln, m.head.map(h => h.h), lapCsvRows(m)); }, showErr));
+    if ($('#nrPrint')) $('#nrPrint').addEventListener('click', () => openPrintDlg({
+      scope: 'Neraca', orient: 'portrait', title: 'LAPORAN NERACA', ket: () => 'Neraca per ' + fmtId(lastDay(NR.bln)),
+      build: (info, o) => kopHtml(info.settings, titleHtml(o.title), metaHtml('Per ' + fmtId(lastDay(NR.bln)), o)) + lapTable(nrModel(), true) + '<div class="pr-note">' + esc(NR_NOTE) + '</div>' + signsHtml(info.signers, o, info.settings)
+    }));
+    nrLoad();
+  }
+  function nrLoad() {
+    const st = D.neraca.filter(r => r.pos === 'MODAL_AWAL' || r.pos === 'SALDO_KAS').map(r => r.tanggal).sort()[0];
+    ensureRange(st && st < NR.bln + '-01' ? st : addDays(NR.bln + '-01', -40)).then(renderNRBody, showErr);
+    renderNRBody();
+  }
+  function renderNRBody() {
+    const box = $('#lapBody'); if (!box) return;
+    const m = nrModel(), X = m.X;
+    box.innerHTML = '<div class="lk-title">LAPORAN NERACA</div><div class="muted" style="text-align:center;margin-bottom:10px">Per ' + esc(fmtId(lastDay(NR.bln))) + ', dibanding akhir bulan sebelumnya</div>' +
+      (X.start ? '' : '<div class="note-box" style="margin-bottom:10px">⚠️ Modal awal belum diisi. Laba/rugi dihitung sejak awal tahun dan neraca kemungkinan belum seimbang. Isi di panel <b>Data manual neraca</b> di bawah.</div>') +
+      (m.selisih ? '<div class="note-box" style="margin-bottom:10px">⚠️ Neraca belum seimbang: selisih ' + esc(rp(m.selisih)) + '.</div>' : '<div class="note-box" style="margin-bottom:10px">✅ Neraca seimbang.</div>') +
+      lapTable(m) + '<div class="note-box">' + esc(NR_NOTE) + '</div>';
+  }
+  function nrForm(rec) {
+    const r = rec || { tanggal: lastDay(addDays(NR.bln + '-01', -1).slice(0, 7)), pos: D.neraca.some(x => x.pos === 'MODAL_AWAL') ? 'PERSEDIAAN' : 'MODAL_AWAL', ref: '', nominal: '', keterangan: '' };
+    openModal((rec ? 'Ubah' : 'Tambah') + ' data neraca', '<form id="frmNr" novalidate><div class="form-grid">' +
+      '<div class="fg"><label for="nf_tgl">Tanggal (per) *</label><input type="date" id="nf_tgl" class="form-control" value="' + esc(r.tanggal) + '"></div>' +
+      '<div class="fg"><label for="nf_pos">Pos *</label><select id="nf_pos" class="form-control">' + optsHtml(Object.keys(NR_POS).map(k => ({ v: k, l: NR_POS[k] })), r.pos, null) + '</select></div>' +
+      '<div class="fg" id="nf_refBox"></div>' +
+      '<div class="fg"><label for="nf_nom">Nominal (Rp) *</label><input id="nf_nom" class="form-control rp" inputmode="numeric" autocomplete="off" value="' + esc(fmtRpInput(r.nominal)) + '" placeholder="0"></div>' +
+      '<div class="fg full"><label for="nf_ket">Keterangan</label><input id="nf_ket" class="form-control" maxlength="300" value="' + esc(r.keterangan || '') + '"></div>' +
+      '</div><div class="form-actions"><button type="button" class="btn btn-outline" data-act="close-modal">Batal</button><button type="submit" class="btn btn-primary">💾 Simpan</button></div></form>');
+    const refBox = () => { const pos = $('#nf_pos').value, cur = r.ref || '';
+      $('#nf_refBox').innerHTML = pos === 'SALDO_KAS' ? '<label for="nf_ref">Tempat penyimpanan *</label><select id="nf_ref" class="form-control">' + optsHtml(simpanOpts(), cur, '— Pilih —') + '</select>'
+        : (pos === 'ASET_TETAP' || pos === 'ASET_LAIN' || pos === 'KEWAJIBAN_LAIN') ? '<label for="nf_ref">Rincian (nama aset / kelompok)</label><input id="nf_ref" class="form-control" maxlength="80" value="' + esc(cur) + '" placeholder="mis. Peralatan medis">' : ''; };
+    refBox(); $('#nf_pos').addEventListener('change', refBox);
+    const form = $('#frmNr'); wireRp(form);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const o = { tanggal: $('#nf_tgl').value, pos: $('#nf_pos').value, ref: $('#nf_ref') ? $('#nf_ref').value.trim() : '', nominal: $('#nf_nom').value.trim() === '' ? '' : String(rpNum($('#nf_nom').value)), keterangan: $('#nf_ket').value.trim() };
+      if (!o.tanggal || o.nominal === '') { Swal.fire('Belum lengkap', 'Isi tanggal dan nominal.', 'warning'); return; }
+      if (o.pos === 'SALDO_KAS' && !o.ref) { Swal.fire('Belum lengkap', 'Pilih tempat penyimpanan.', 'warning'); return; }
+      if (rec) o.id = rec.id;
+      const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+      try { const res = await call('saveNeraca', o, rec ? 'update' : 'create'); applyData(res.data); closeModal(); toast('Data neraca tersimpan'); renderNR(); }
+      catch (err) { showErr(err); btn.disabled = false; }
+    });
+  }
+
   /* ====================== ANALISIS KEUNTUNGAN ====================== */
   const AN = { thn: today().slice(0, 4), bln: today().slice(0, 7), mode: 'thn' };
   function anMtx() {
@@ -2742,20 +2981,21 @@
       inp('nama_klinik', 'Nama Klinik (kop)', true) + inp('alamat', 'Alamat (kop)', true) + inp('kota', 'Kota (untuk tanggal tanda tangan)', false, 'mis. Brebes') + inp('telp', 'Telepon (kop)') +
       '<div class="fg full"><h5 style="margin:10px 0 0">✍️ Penandatangan laporan</h5><small>Ketik nama atau pilih dari daftar pengguna. Bila nama cocok dengan pengguna, jabatan dan NIK terisi otomatis dan gambar TTD akun itu ikut tercetak. Daftar penandatangan bisa diisi nanti.</small></div>' +
       '<div class="fg full"><strong>Penandatangan 1 (blok kiri)</strong></div>' + inp('ttd1_nama', 'Nama') + inp('ttd1_jabatan', 'Jabatan', false, 'mis. Direktur') + inp('ttd1_nip', 'NIK Karyawan', true) +
-      '<div class="fg full"><strong>Penandatangan 2 (blok kanan, bersama kota &amp; tanggal)</strong></div>' + inp('ttd2_nama', 'Nama') + inp('ttd2_jabatan', 'Jabatan', false, 'mis. Bagian Keuangan') + inp('ttd2_nip', 'NIK Karyawan', true) +
+      '<div class="fg full"><strong>Penandatangan 2 (blok kanan, bersama kota &amp; tanggal)</strong> <small class="muted">· di Rincian Belanja & SPTB sebagai Pengelola Keuangan</small></div>' + inp('ttd2_nama', 'Nama') + inp('ttd2_jabatan', 'Jabatan', false, 'mis. Bagian Keuangan') + inp('ttd2_nip', 'NIK Karyawan', true) +
+      '<div class="fg full"><strong>Penandatangan 3 (Menyetujui)</strong> <small class="muted">· dipakai di Rincian Belanja & SPTB (Penandatangan 1 = Mengetahui/Direktur)</small></div>' + inp('ttd3_nama', 'Nama') + inp('ttd3_jabatan', 'Jabatan', false, 'mis. Manajer Keuangan') + inp('ttd3_nip', 'NIK Karyawan', true) +
       '<div class="fg full"><h5 style="margin:10px 0 0">📎 Folder nota (Google Drive)</h5><small>Tempel alamat folder Google Drive (atau ID-nya) tempat file nota pengeluaran disimpan. Akun pemilik Apps Script harus punya akses ke folder itu. ' + (folder ? 'Folder saat ini: <a href="https://drive.google.com/drive/folders/' + esc(folder) + '" target="_blank" rel="noopener">buka folder</a>.' : '<b>Belum diisi: upload nota belum bisa dipakai.</b>') + '</small></div>' +
       inp('folder_nota', 'Alamat atau ID folder nota', true, 'https://drive.google.com/drive/folders/…') +
       '<div class="fg full"><h5 style="margin:10px 0 0">🔒 Tutup periode</h5><small>Data sampai tanggal ini terkunci: hanya Admin yang dapat menambah, mengubah, atau menghapusnya. Kosongkan bila tidak ada periode yang ditutup.</small></div>' +
       inp('tutup_sampai', 'Tutup sampai tanggal', false, '', 'date') +
       '</div><div class="form-actions"><button type="submit" class="btn btn-primary">💾 Simpan Pengaturan</button></div></form></div></div>';
-    ['ttd1', 'ttd2'].forEach(p => {
+    ['ttd1', 'ttd2', 'ttd3'].forEach(p => {
       const nm = $('#st_' + p + '_nama'), jb = $('#st_' + p + '_jabatan'), nk = $('#st_' + p + '_nip');
       nm.addEventListener('change', () => { const x = peg.find(y => y.nama === nm.value.trim()); if (x) { if (x.nik) nk.value = x.nik; if (x.jabatan && !jb.value.trim()) jb.value = x.jabatan; } });
     });
     $('#frmSt').addEventListener('submit', async e => {
       e.preventDefault();
       const o = {};
-      ['nama_klinik', 'alamat', 'kota', 'telp', 'ttd1_nama', 'ttd1_jabatan', 'ttd1_nip', 'ttd2_nama', 'ttd2_jabatan', 'ttd2_nip', 'folder_nota', 'tutup_sampai'].forEach(k => { o[k] = $('#st_' + k).value.trim(); });
+      ['nama_klinik', 'alamat', 'kota', 'telp', 'ttd1_nama', 'ttd1_jabatan', 'ttd1_nip', 'ttd2_nama', 'ttd2_jabatan', 'ttd2_nip', 'ttd3_nama', 'ttd3_jabatan', 'ttd3_nip', 'folder_nota', 'tutup_sampai'].forEach(k => { o[k] = $('#st_' + k).value.trim(); });
       const btn = e.target.querySelector('button[type=submit]');
       btn.disabled = true;
       try { const res = await call('saveSettings', o); applyData(res.data); toast('Pengaturan tersimpan'); renderView(); }
