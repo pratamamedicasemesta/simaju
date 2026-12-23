@@ -292,6 +292,16 @@
     #printArea .pr-signs4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px;page-break-inside:avoid;font-size:11.5px}
     #printArea .pr-signs4 .pr-sign{width:auto}#printArea .pr-signs4 .pr-line{width:80%}
     #printArea .pr-tgl4{text-align:right;margin-top:18px;font-size:12px}
+    #printArea .pr-rbj table.pr-rf{font-size:9px;table-layout:auto}
+    #printArea .pr-rbj table.pr-rf th,#printArea .pr-rbj table.pr-rf td{padding:2px 4px;font-size:9px}
+    #printArea .pr-rbj table.pr-rf th.n,#printArea .pr-rbj table.pr-rf td.n{width:62px;min-width:0}
+    #printArea .pr-rbj table.pr-rf th.c,#printArea .pr-rbj table.pr-rf td.c{width:1%;min-width:0;white-space:nowrap}
+    #printArea table.rb-kv,table.rb-kv{width:auto}#printArea table.rb-kv td:first-child{min-width:110px}
+    #printArea .pr-rbj table.pr-rf td:nth-child(4){overflow-wrap:break-word;word-break:normal}
+    #printArea .pr-rbj .pr-kv td{font-size:11px}
+    .tb-kv{border-collapse:collapse;margin:6px 0 12px;font-size:13px}.tb-kv td{border:none!important;padding:3px 6px;vertical-align:top;background:none!important}
+    .tb-kv .tb-k{white-space:nowrap;width:150px}.tb-kv .tb-s{width:10px}
+    table.tb-rinc{max-width:420px}#printArea table.tb-rinc{width:60%;max-width:none}
     #printArea .pr-pb{page-break-before:always}
     #printArea .pr-space{height:64px}
     #printArea .pr-line{border-top:1px solid #000;width:46%;margin:0 auto 3px}
@@ -524,7 +534,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 17, NEED_CODE_REV = 9;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 18, NEED_CODE_REV = 9;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -1201,7 +1211,7 @@
     const ks = Object.keys(TY);
     dd('INPUT', [['Transaksi', ks.map(k => ['in:' + k, TY[k].ico, TY[k].judul])], ['Perencanaan', [['rab', ICON.rab, 'RAB (Rencana Anggaran)']]]]);
     dd('DATABASE', [[null, ks.map(k => ['db:' + k, ICON.db, TY[k].judul])]]);
-    dd('LAPORAN', [['Data', ks.map(k => ['lp:' + k, ICON.lap, TY[k].judul])], ['Pertanggungjawaban', [['lp:rb', '🧾', 'Rincian Belanja'], ['lp:sptb', '📋', 'SPTB']]], ['Ringkasan', [['lp:lr', ICON.lr, 'Laba Rugi'], ['lp:nr', '🏦', 'Neraca'], ['lp:an', ICON.an, 'Analisis Keuntungan'], ['lp:rl', ICON.rl, 'Realisasi']]]]);
+    dd('LAPORAN', [['Data', ks.map(k => ['lp:' + k, ICON.lap, TY[k].judul])], ['Pertanggungjawaban', [['lp:rb', '🧾', 'Rincian Belanja'], ['lp:tbp', '🧾', 'Tanda Bukti Pengeluaran'], ['lp:sptb', '📋', 'SPTB']]], ['Ringkasan', [['lp:lr', ICON.lr, 'Laba Rugi'], ['lp:nr', '🏦', 'Neraca'], ['lp:an', ICON.an, 'Analisis Keuntungan'], ['lp:rl', ICON.rl, 'Realisasi']]]]);
     dd('MODUL', [[null, [['org', ICON.org, 'Pengorganisasian'], ['m:keu', ICON.keu, 'Keuangan'], ['m:pihak', ICON.pihak, 'Pihak Ketiga']]]]);
     dd('PENGATURAN', [[null, [['akun', ICON.akun, 'Manajemen Akun'], ['log', ICON.log, 'Log Histori'], ['pengaturan', ICON.pengaturan, 'Pengaturan']]]]);
     if (!isAdmin() && !any) h += '<div class="muted" style="padding:0 14px;display:flex;align-items:center;font-size:12.5px;color:#cbd5e1">Belum ada menu yang diaktifkan. Hubungi Admin.</div>';
@@ -1218,7 +1228,7 @@
     if (r === 'lp:lr') return menuOk('LabaRugi', 'L');
     if (r === 'lp:an') return menuOk('Analisis', 'L');
     if (r === 'lp:rl') return menuOk('Realisasi', 'L');
-    if (r === 'lp:rb' || r === 'lp:sptb') return menuOk('Pengeluaran', 'L');
+    if (r === 'lp:rb' || r === 'lp:sptb' || r === 'lp:tbp') return menuOk('Pengeluaran', 'L');
     if (r === 'lp:nr') return menuOk('Neraca', 'L');
     if (r === 'rab') return menuOk('RAB', 'L');
     if (r.indexOf('lp:') === 0) return !!TY[k] && menuOk(TY[k].t, 'L');
@@ -1242,7 +1252,8 @@
     if (r.indexOf('db:') === 0) return ['Database ' + ty.judul, 'Seluruh data ' + ty.judul.toLowerCase() + (k === 'htg' || k === 'ptg' ? ' beserta status dan cicilan' : '')];
     if (r === 'lp:lr') return ['Laporan Laba Rugi', 'Bulanan: pendapatan, pengeluaran, hutang dan piutang'];
     if (r === 'rab') return ['RAB (Rencana Anggaran)', 'Target pendapatan dan anggaran pengeluaran setahun; setiap simpan menjadi revisi baru'];
-    if (r === 'lp:rb') return ['Laporan Rincian Belanja', 'Rincian pengeluaran per sub jenis (kode rekening) dalam sebulan, dengan PPN, PPH, dan potongan'];
+    if (r === 'lp:rb') return ['Laporan Rincian Belanja', 'Rincian pengeluaran per jenis biaya (kode jenis) dalam sebulan, urut kode rekening lalu tanggal'];
+    if (r === 'lp:tbp') return ['Tanda Bukti Pengeluaran', 'Bukti pengeluaran per jenis biaya per bulan, dengan terbilang dan rincian potongan'];
     if (r === 'lp:sptb') return ['Laporan SPTB', 'Surat pertanggungjawaban pengeluaran bulanan per jenis dan sub jenis F.02'];
     if (r === 'lp:nr') return ['Laporan Neraca', 'Posisi aset, kewajiban, dan modal per akhir bulan, dibanding bulan sebelumnya'];
     if (r === 'lp:rl') return ['Laporan Realisasi', 'Capaian target pendapatan dan penyerapan anggaran pengeluaran terhadap RAB'];
@@ -1268,6 +1279,7 @@
     else if (r === 'lp:an') renderAnalisis();
     else if (r === 'lp:rl') renderRL();
     else if (r === 'lp:rb') renderRB();
+    else if (r === 'lp:tbp') renderTBP();
     else if (r === 'lp:sptb') renderSPTB();
     else if (r === 'lp:nr') renderNR();
     else if (r === 'rab') renderRAB();
@@ -1310,7 +1322,7 @@
     const t0 = today(), m0 = monthStart();
     const pd = live('pendapatan'), pg = live('pengeluaran'), ht = live('hutang'), pt = live('piutang');
     const pdB = inRange(pd, m0, t0), pgB = inRange(pg, m0, t0);
-    const lb = sumN(pdB) - sumN(pgB.filter(r => !isBayarH(r)));
+    const lb = sumN(pdB) - sumN(pgB.filter(r => !isDobelH(r)));
     const sisaH = ht.reduce((s, r) => s + sisaOf(r), 0), sisaP = pt.reduce((s, r) => s + sisaOf(r), 0);
     const kpi = (c, r, t, n, s) => '<div class="kpi ' + c + '"' + (r && routeAllowed(r) ? ' data-go="' + r + '"' : '') + '><span>' + t + '</span><h4>' + esc(rp(n)) + '</h4><small>' + s + '</small></div>';
     // tren 6 bulan
@@ -2159,11 +2171,14 @@
   // Laba/Rugi Operasional = Pendapatan - Pengeluaran.
   // Laba/Rugi Bersih = Operasional + piutang baru bulan itu - hutang baru bulan itu yang TIDAK berasal dari pengeluaran F.02
   // (hutang dari F.02 sudah terhitung sebagai pengeluaran). Pembayaran cicilan hanya arus kas, bukan laba/rugi.
-  // Rev 9: pengeluaran yang membayar hutang (Supplier Hutang + hutang terpilih) tidak masuk B, karena hutangnya sudah dihitung saat dicatat
+  // Rev 18 (permintaan klien): pembayaran hutang lewat pengeluaran IKUT dihitung di B (Laba Rugi = semua pengeluaran).
+  // Agar tidak dobel, hutang baru tidak lagi dikurangkan (D2 dihapus; hutang masuk biaya saat dibayar), dan pembayaran
+  // hutang lama yang dulu dibuat otomatis dari pengeluaran (hutang.id_pengeluaran terisi) tetap tidak dihitung lagi.
   const isBayarH = r => { if (!r.id_hutang) return false; const h = by(D.hutang, 'id', r.id_hutang); return !(h && h.id_pengeluaran === r.id); };
-  const pglLR = (a, b) => inRange(live('pengeluaran'), a, b).filter(r => !r._pend && !isBayarH(r));
+  const isDobelH = r => { if (!isBayarH(r)) return false; const h = by(D.hutang, 'id', r.id_hutang); return !!(h && h.id_pengeluaran); };
+  const pglLR = (a, b) => inRange(live('pengeluaran'), a, b).filter(r => !r._pend && !isDobelH(r));
   function lrCalc(a, b) {
-    const pd = inRange(live('pendapatan'), a, b).filter(r => !r._pend), pgAll = inRange(live('pengeluaran'), a, b).filter(r => !r._pend), pg = pgAll.filter(r => !isBayarH(r));
+    const pd = inRange(live('pendapatan'), a, b).filter(r => !r._pend), pgAll = inRange(live('pengeluaran'), a, b).filter(r => !r._pend), pg = pgAll.filter(r => !isDobelH(r)), pgAk = pgAll.filter(r => !isBayarH(r));
     const htB = inRange(live('hutang'), a, b).filter(r => !r._pend), ptB = inRange(live('piutang'), a, b).filter(r => !r._pend);
     const htMan = htB.filter(r => !r.id_pengeluaran);
     const cc = D.cicilan;
@@ -2173,7 +2188,7 @@
       return live(dk).filter(r => !r._pend && r.tanggal <= b).reduce((s, r) => s + Math.max(0, rpNum(r.nominal) - (paid[r.id] || 0)), 0);
     };
     const A = sumN(pd), B = sumN(pg), P1 = sumN(ptB), H1 = sumN(htMan);
-    return { pd: pd, pg: pg, A: A, B: B, op: A - B, P1: P1, H1: H1, H1f: sumN(htB) - H1, bayarH: ccIn('Hutang'), terimaP: ccIn('Piutang'), sisaH: sisaAkhir('hutang', 'Hutang'), sisaP: sisaAkhir('piutang', 'Piutang'), bersih: A - B + P1 - H1, bayarPg: sumN(pgAll) - B };
+    return { pd: pd, pg: pg, A: A, B: B, op: A - B, P1: P1, H1: H1, H1f: sumN(htB) - H1, bayarH: ccIn('Hutang'), terimaP: ccIn('Piutang'), sisaH: sisaAkhir('hutang', 'Hutang'), sisaP: sisaAkhir('piutang', 'Piutang'), bersih: A - B + P1, bersihAk: A - sumN(pgAk) + P1 - H1, bayarPg: sumN(pgAll.filter(isBayarH)) };
   }
   const LRS = { bln: today().slice(0, 7), thn: today().slice(0, 4), mode: 'bln' };
   function lrMtx() {
@@ -2187,12 +2202,11 @@
     m.rows.push(mtxRow(m, 'tot', 'C', '', 'LABA / RUGI OPERASIONAL (A - B)', f('op')));
     m.rows.push(mtxBlank(m, 'sec', 'D', 'F.03 / F.04', 'HUTANG DAN PIUTANG'));
     m.rows.push(mtxRow(m, 'sub', '1', 'F.04', '(+) Piutang baru', f('P1')));
-    m.rows.push(mtxRow(m, 'sub', '2', 'F.03', '(-) Hutang baru di luar pengeluaran F.02', f('H1')));
-    m.rows.push(mtxRow(m, 'tot', 'E', '', 'LABA / RUGI BERSIH (C + D1 - D2)', f('bersih')));
+    m.rows.push(mtxRow(m, 'tot', 'E', '', 'LABA / RUGI BERSIH (C + D1)', f('bersih')));
     m.rows.push(mtxBlank(m, 'sec', 'F', '', 'INFORMASI ARUS KAS'));
-    m.rows.push(mtxRow(m, 'sub', '1', '', 'Hutang baru dari pengeluaran F.02 (sudah termasuk di B)', f('H1f')));
-    m.rows.push(mtxRow(m, 'sub', '2', '', 'Pembayaran hutang (cicilan, termasuk lewat pengeluaran)', f('bayarH')));
-    m.rows.push(mtxRow(m, 'sub', '3', '', 'Pengeluaran untuk membayar hutang (tidak masuk B)', f('bayarPg')));
+    m.rows.push(mtxRow(m, 'sub', '1', 'F.03', 'Hutang baru (masuk B saat dibayar)', f('H1')));
+    m.rows.push(mtxRow(m, 'sub', '2', '', 'Pengeluaran untuk membayar hutang (sudah termasuk di B)', f('bayarPg')));
+    m.rows.push(mtxRow(m, 'sub', '3', '', 'Pembayaran hutang (cicilan, termasuk lewat pengeluaran)', f('bayarH')));
     m.rows.push(mtxRow(m, 'sub', '4', '', 'Penerimaan piutang (cicilan)', f('terimaP')));
     return m;
   }
@@ -2216,22 +2230,21 @@
     m.rows.push({ cls: 'tot', c: ['C', '', 'LABA / RUGI OPERASIONAL (A - B)', x.op] });
     m.rows.push({ cls: 'sec', c: ['D', 'F.03 / F.04', 'HUTANG DAN PIUTANG', ''] });
     m.rows.push({ cls: 'sub', c: ['1', 'F.04', '(+) Piutang baru bulan ini', x.P1] });
-    m.rows.push({ cls: 'sub', c: ['2', 'F.03', '(-) Hutang baru bulan ini di luar pengeluaran F.02', x.H1] });
-    m.rows.push({ cls: 'tot', c: ['E', '', 'LABA / RUGI BERSIH (C + D1 - D2)', x.bersih] });
+    m.rows.push({ cls: 'tot', c: ['E', '', 'LABA / RUGI BERSIH (C + D1)', x.bersih] });
     m.rows.push({ cls: 'sec', c: ['F', '', 'INFORMASI HUTANG DAN PIUTANG', ''] });
-    [['Hutang baru dari pengeluaran F.02 (sudah termasuk di B)', x.H1f], ['Pembayaran hutang (cicilan) bulan ini, termasuk lewat pengeluaran', x.bayarH], ['Pengeluaran untuk membayar hutang bulan ini (tidak masuk B)', x.bayarPg], ['Penerimaan piutang (cicilan) bulan ini', x.terimaP],
+    [['Hutang baru bulan ini (masuk B saat dibayar)', x.H1], ['Pengeluaran untuk membayar hutang bulan ini (sudah termasuk di B)', x.bayarPg], ['Pembayaran hutang (cicilan) bulan ini, termasuk lewat pengeluaran', x.bayarH], ['Penerimaan piutang (cicilan) bulan ini', x.terimaP],
       ['Sisa hutang per ' + fmtId(lastDay(ym)), x.sisaH], ['Sisa piutang per ' + fmtId(lastDay(ym)), x.sisaP]].forEach((r, i) => m.rows.push({ cls: 'sub', c: [String(i + 1), '', r[0], r[1]] }));
     return m;
   }
   function lrRekap(thn) {
-    const m = { head: [{ h: 'Bulan' }, { h: 'Pendapatan', n: 1 }, { h: 'Pengeluaran', n: 1 }, { h: 'Laba Operasional', n: 1 }, { h: 'Piutang Baru', n: 1 }, { h: 'Hutang Baru*', n: 1 }, { h: 'Laba Bersih', n: 1 }], rows: [] };
-    const t = { A: 0, B: 0, op: 0, P1: 0, H1: 0, bersih: 0 };
+    const m = { head: [{ h: 'Bulan' }, { h: 'Pendapatan', n: 1 }, { h: 'Pengeluaran', n: 1 }, { h: 'Laba Operasional', n: 1 }, { h: 'Piutang Baru', n: 1 }, { h: 'Bayar Hutang*', n: 1 }, { h: 'Laba Bersih', n: 1 }], rows: [] };
+    const t = { A: 0, B: 0, op: 0, P1: 0, bayarPg: 0, bersih: 0 };
     for (let i = 1; i <= 12; i++) {
       const ym = thn + '-' + pad(i), x = lrCalc(ym + '-01', lastDay(ym));
       Object.keys(t).forEach(f => { t[f] += x[f]; });
-      m.rows.push({ c: [BULAN[i - 1], x.A, x.B, x.op, x.P1, x.H1, x.bersih] });
+      m.rows.push({ c: [BULAN[i - 1], x.A, x.B, x.op, x.P1, x.bayarPg, x.bersih] });
     }
-    m.rows.push({ cls: 'tot', c: ['TOTAL ' + thn, t.A, t.B, t.op, t.P1, t.H1, t.bersih] });
+    m.rows.push({ cls: 'tot', c: ['TOTAL ' + thn, t.A, t.B, t.op, t.P1, t.bayarPg, t.bersih] });
     return m;
   }
   const LR_NOTE = 'Laba/Rugi Operasional = Pendapatan - Pengeluaran. Laba/Rugi Bersih = Operasional + piutang baru - hutang baru yang tidak berasal dari pengeluaran F.02 (hutang dari F.02 sudah dihitung di pengeluaran). Pengeluaran yang mengisi Supplier Hutang adalah pembayaran hutang: tidak masuk B karena hutangnya sudah dihitung di D2 saat dicatat. Pembayaran cicilan hutang/piutang adalah arus kas dan tidak mengubah laba.';
@@ -2444,45 +2457,105 @@
     return '<div class="pr-tgl4">' + esc((st && st.kota ? st.kota + ', ' : '') + fmtId(o.tgl)) + '</div><div class="pr-signs4">' +
       blk('Mengetahui,', sg.left, 'Direktur', 1) + blk('Menyetujui,', sg.mid, 'Manajer Keuangan', 1) + blk('', sg.right, 'Pengelola Keuangan', 1) + blk('', null, 'Yang Berhak Menerima', 0) + '</div>';
   }
-  const RBJ = { bln: today().slice(0, 7), sub: '' };
-  const subPglOpts = () => jenisList(D.jpengeluaran, 'F.02').map(j => ({ grp: j.kode + SEP + j.nama, items: subList(D.jpengeluaran, j.kode).map(x => ({ v: x.kode, l: x.kode + SEP + x.nama })) })).filter(g => g.items.length);
+  const RBJ = { bln: today().slice(0, 7), jen: '' };
+  const jenPglOpts = () => jenisList(D.jpengeluaran, 'F.02').map(j => ({ v: j.kode, l: j.kode + SEP + j.nama }));
   const pglBulan = ym => inRange(live('pengeluaran'), ym + '-01', lastDay(ym)).filter(r => !r._pend);
-  function rbModel(sub) {
-    const rows = pglBulan(RBJ.bln).filter(r => r.kode_sub === sub).sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id));
-    const m = { head: [{ h: 'No' }, { h: 'Tanggal' }, { h: 'Keterangan' }, { h: 'Nominal', n: 1 }, { h: 'PPN', n: 1 }, { h: 'PPH', n: 1 }, { h: 'Pot. Lain', n: 1 }, { h: 'Jumlah', n: 1 }], rows: [] };
+  const jenOfPgl = r => r.kode_jenis || ((by(D.jpengeluaran, 'kode', r.kode_sub) || {}).kode_induk) || '';
+  const pglVals = r => { const v = [rpNum(r.nominal), rpNum(r.ppn), rpNum(r.pph), rpNum(r.pot_lain)]; v.push(v[0] - v[1] - v[2] - v[3]); return v; };
+  // keterangan + nama supplier + no nota (memudahkan mengurutkan nota fisik)
+  const ketPgl = r => { const sp = r.supplier || r.supplier_hutang; return r.keterangan + (sp ? ' - ' + lbl.pihak(sp) : '') + (r.no_nota ? ' (nota ' + r.no_nota + ')' : ''); };
+  const jenRows = (ym, jen) => pglBulan(ym).filter(r => jenOfPgl(r) === jen).sort((a, b) => natCmp(a.kode_sub || '', b.kode_sub || '') || a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id));
+  const rbJens = ym => RBJ.jen ? [RBJ.jen] : [...new Set(pglBulan(ym).map(jenOfPgl))].sort(natCmp);
+  // Rev 18: dikelompokkan per kode jenis (mis. F.02.02), urut kode rekening lalu tanggal
+  function rbModel(jen) {
+    const rows = jenRows(RBJ.bln, jen);
+    const m = { head: [{ h: 'No', c: 1 }, { h: 'Tanggal', c: 1 }, { h: 'Kode Rekening', c: 1 }, { h: 'Keterangan' }, { h: 'Nominal', n: 1 }, { h: 'PPN', n: 1 }, { h: 'PPH', n: 1 }, { h: 'Pot. Lain', n: 1 }, { h: 'Jumlah', n: 1 }], rows: [] };
     const t = [0, 0, 0, 0, 0];
-    rows.forEach((r, i) => { const v = [rpNum(r.nominal), rpNum(r.ppn), rpNum(r.pph), rpNum(r.pot_lain)]; v.push(v[0] - v[1] - v[2] - v[3]); v.forEach((x, j) => { t[j] += x; }); m.rows.push({ c: [String(i + 1), fmtShort(r.tanggal), r.keterangan + (r.no_nota ? ' (nota ' + r.no_nota + ')' : '')].concat(v) }); });
-    m.rows.push({ cls: 'tot', c: ['', '', 'TOTAL'].concat(t) });
-    const sb = by(D.jpengeluaran, 'kode', sub) || { kode: sub, nama: sub }, jn = by(D.jpengeluaran, 'kode', sb.kode_induk) || { nama: '-' };
-    m.info = [['Jenis Pengeluaran', sb.nama], ['Jenis Biaya', jn.nama], ['Bulan', blnLabel(RBJ.bln)], ['Kode Rekening', sb.kode]];
-    m.n = rows.length; m.total = t;
+    rows.forEach((r, i) => { const v = pglVals(r); v.forEach((x, j) => { t[j] += x; }); m.rows.push({ c: [String(i + 1), fmtShort(r.tanggal), r.kode_sub || '-', ketPgl(r)].concat(v) }); });
+    m.rows.push({ cls: 'tot', c: ['', '', '', 'TOTAL'].concat(t) });
+    const jn = by(D.jpengeluaran, 'kode', jen) || { kode: jen, nama: jen || '-' };
+    m.info = [['Jenis Biaya', jn.nama], ['Bulan', blnLabel(RBJ.bln)], ['Kode Jenis', jn.kode || '-']];
+    m.n = rows.length; m.total = t; m.jn = jn;
     return m;
   }
-  const rbSubs = () => RBJ.sub ? [RBJ.sub] : [...new Set(pglBulan(RBJ.bln).map(r => r.kode_sub))].sort(natCmp);
   const rbInfoHtml = m => '<table class="pr-kv rb-kv"><tbody>' + m.info.map(x => kvRow(x[0], x[1])).join('') + '</tbody></table>';
   function renderRB() {
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>🧾 Laporan Rincian Belanja</h4><div class="btn-row">' +
       (menuOk('Pengeluaran', 'C') ? '<button class="btn btn-outline btn-sm" id="rbjCsv">⬇️ CSV</button><button class="btn btn-primary btn-sm" id="rbjPrint">🖨️ Cetak</button>' : '') + '</div></div><div class="panel-body"><div class="filters">' +
-      blnOptsInput(['rbj_bln', RBJ.bln]) + '<div class="fg" style="min-width:320px"><label for="rbj_sub">Jenis Pengeluaran (sub jenis / kode rekening)</label><select id="rbj_sub" class="form-control">' + optsHtml(subPglOpts(), RBJ.sub, 'Semua yang ada transaksinya (satu halaman per sub jenis)') + '</select></div>' +
+      blnOptsInput(['rbj_bln', RBJ.bln]) + '<div class="fg" style="min-width:300px"><label for="rbj_jen">Jenis Biaya (kode jenis)</label><select id="rbj_jen" class="form-control">' + optsHtml(jenPglOpts(), RBJ.jen, 'Semua yang ada transaksinya (satu halaman per jenis)') + '</select></div>' +
       '</div><div id="lapBody"></div></div></div>';
     $('#rbj_bln').addEventListener('change', e => { if (!e.target.value) return; RBJ.bln = e.target.value; ensureRange(RBJ.bln + '-01').then(renderRBBody, showErr); renderRBBody(); });
-    $('#rbj_sub').addEventListener('change', e => { RBJ.sub = e.target.value; renderRBBody(); });
+    $('#rbj_jen').addEventListener('change', e => { RBJ.jen = e.target.value; renderRBBody(); });
     if ($('#rbjCsv')) $('#rbjCsv').addEventListener('click', () => call('getPrintInfo', 'Pengeluaran', 'CSV rincian belanja ' + RBJ.bln).then(() => {
-      const lines = []; rbSubs().forEach(sb => { const m = rbModel(sb); m.info.forEach(x => lines.push([x[0], x[1]])); lines.push(m.head.map(h => h.h)); lapCsvRows(m).forEach(l => lines.push(l)); lines.push([]); });
+      const lines = []; rbJens(RBJ.bln).forEach(j => { const m = rbModel(j); m.info.forEach(x => lines.push([x[0], x[1]])); lines.push(m.head.map(h => h.h)); lapCsvRows(m).forEach(l => lines.push(l)); lines.push([]); });
       downloadCsv('rincian-belanja-' + RBJ.bln, ['Laporan Rincian Belanja', blnLabel(RBJ.bln)], lines); }, showErr));
     if ($('#rbjPrint')) $('#rbjPrint').addEventListener('click', () => openPrintDlg({
-      scope: 'Pengeluaran', orient: 'portrait', title: 'LAPORAN RINCIAN BELANJA', ket: () => 'Rincian belanja ' + blnLabel(RBJ.bln) + (RBJ.sub ? ' ' + RBJ.sub : ''),
-      build: (info, o) => { const subs = rbSubs(); if (!subs.length) return kopHtml(info.settings, titleHtml(o.title), metaHtml('', o)) + '<p>Tidak ada pengeluaran pada bulan ini.</p>';
-        return subs.map((sb, i) => { const m = rbModel(sb); return '<div' + (i ? ' class="pr-pb"' : '') + '>' + kopHtml(info.settings, titleHtml(o.title), metaHtml('', o)) + rbInfoHtml(m) + lapTable(m, true) + sign4Html(info.signers, o, info.settings) + '</div>'; }).join(''); }
+      scope: 'Pengeluaran', orient: 'portrait', title: 'LAPORAN RINCIAN BELANJA', ket: () => 'Rincian belanja ' + blnLabel(RBJ.bln) + (RBJ.jen ? ' ' + RBJ.jen : ''),
+      build: (info, o) => { const js = rbJens(RBJ.bln); if (!js.length) return kopHtml(info.settings, titleHtml(o.title), metaHtml('', o)) + '<p>Tidak ada pengeluaran pada bulan ini.</p>';
+        return js.map((j, i) => { const m = rbModel(j); return '<div class="pr-rbj' + (i ? ' pr-pb' : '') + '">' + kopHtml(info.settings, titleHtml(o.title), metaHtml('', o)) + rbInfoHtml(m) + lapTable(m, true) + sign4Html(info.signers, o, info.settings) + '</div>'; }).join(''); }
     }));
     ensureRange(RBJ.bln + '-01').then(renderRBBody, showErr);
     renderRBBody();
   }
   function renderRBBody() {
     const box = $('#lapBody'); if (!box) return;
-    const subs = rbSubs();
-    box.innerHTML = subs.length ? subs.map(sb => { const m = rbModel(sb); return '<div class="lk-title">RINCIAN BELANJA</div>' + rbInfoHtml(m) + lapTable(m) + '<div style="height:18px"></div>'; }).join('')
-      : '<div class="muted" style="padding:16px">Tidak ada pengeluaran pada ' + esc(blnLabel(RBJ.bln)) + (RBJ.sub ? ' untuk ' + esc(lbl.jk(RBJ.sub)) : '') + '.</div>';
+    const js = rbJens(RBJ.bln);
+    box.innerHTML = js.length ? js.map(j => { const m = rbModel(j); return '<div class="lk-title">RINCIAN BELANJA</div>' + rbInfoHtml(m) + lapTable(m) + '<div style="height:18px"></div>'; }).join('')
+      : '<div class="muted" style="padding:16px">Tidak ada pengeluaran pada ' + esc(blnLabel(RBJ.bln)) + (RBJ.jen ? ' untuk ' + esc(lbl.jk(RBJ.jen)) : '') + '.</div>';
+  }
+
+  // Rev 18: TANDA BUKTI PENGELUARAN per jenis biaya per bulan
+  function terbilang(n) {
+    const S = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+    const f = x => x < 12 ? S[x] : x < 20 ? f(x - 10) + ' belas' : x < 100 ? f(Math.floor(x / 10)) + ' puluh' + (x % 10 ? ' ' + f(x % 10) : '') :
+      x < 200 ? 'seratus' + (x - 100 ? ' ' + f(x - 100) : '') : x < 1000 ? f(Math.floor(x / 100)) + ' ratus' + (x % 100 ? ' ' + f(x % 100) : '') :
+      x < 2000 ? 'seribu' + (x - 1000 ? ' ' + f(x - 1000) : '') : x < 1e6 ? f(Math.floor(x / 1000)) + ' ribu' + (x % 1000 ? ' ' + f(x % 1000) : '') :
+      x < 1e9 ? f(Math.floor(x / 1e6)) + ' juta' + (x % 1e6 ? ' ' + f(x % 1e6) : '') : x < 1e12 ? f(Math.floor(x / 1e9)) + ' miliar' + (x % 1e9 ? ' ' + f(x % 1e9) : '') :
+      f(Math.floor(x / 1e12)) + ' triliun' + (x % 1e12 ? ' ' + f(x % 1e12) : '');
+    n = Math.round(Math.abs(Number(n) || 0));
+    const t = n === 0 ? 'nol' : f(n);
+    return (t.charAt(0).toUpperCase() + t.slice(1) + ' rupiah').replace(/\s+/g, ' ');
+  }
+  const TBP = { bln: today().slice(0, 7), jen: '' };
+  const tbJens = () => TBP.jen ? [TBP.jen] : [...new Set(pglBulan(TBP.bln).map(jenOfPgl))].sort(natCmp);
+  function tbData(jen) {
+    const rows = jenRows(TBP.bln, jen), t = [0, 0, 0, 0, 0];
+    rows.forEach(r => pglVals(r).forEach((x, j) => { t[j] += x; }));
+    const jn = by(D.jpengeluaran, 'kode', jen) || { kode: jen, nama: jen || '-' };
+    const subs = [...new Set(rows.map(r => r.kode_sub).filter(Boolean))].sort(natCmp);
+    return { jn: jn, t: t, n: rows.length, subs: subs };
+  }
+  function tbHtml(x, info, print) {
+    const mid = (info && info.signers && info.signers.mid) || {};
+    const dari = (mid.jabatan || 'Manajer Keuangan') + (mid.nama ? ' (' + mid.nama + ')' : '');
+    const kv = (k, v, strong) => '<tr><td class="tb-k">' + esc(k) + '</td><td class="tb-s">:</td><td>' + (strong ? '<strong>' + esc(v) + '</strong>' : esc(v)) + '</td></tr>';
+    const rinc = [['Jumlah Kotor', x.t[0]], ['PPN', x.t[1]], ['PPh', x.t[2]], ['Potongan Lain', x.t[3]], ['Dibayarkan', x.t[4]]];
+    return '<table class="tb-kv"><tbody>' + kv('Sudah terima dari', dari) + kv('Uang sejumlah', rp(x.t[4]), true) + kv('Terbilang', terbilang(x.t[4]), true) +
+      kv('Untuk keperluan', 'Pembayaran ' + x.jn.nama + ' bulan ' + blnLabel(TBP.bln) + ' (' + x.n + ' transaksi)') +
+      kv('Jenis Biaya', x.jn.nama) + kv('Kode Rekening', x.jn.kode + (x.subs.length ? ' (' + x.subs.join(', ') + ')' : '')) + '</tbody></table>' +
+      '<table class="' + (print ? 'pr-rf tb-rinc' : 't tidy tb-rinc') + '"><thead><tr><th>Rincian</th><th class="' + (print ? 'n' : 'num') + '">Nominal (Rp)</th></tr></thead><tbody>' +
+      rinc.map((r, i) => '<tr' + (i === 4 ? (print ? ' class="pr-grand"' : ' class="lk-tot"') : '') + '><td>' + (i && i < 4 ? '(-) ' : '') + esc(r[0]) + '</td><td class="' + (print ? 'n' : 'num') + '">' + esc(fmtNum(r[1])) + '</td></tr>').join('') + '</tbody></table>';
+  }
+  function renderTBP() {
+    $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>🧾 Tanda Bukti Pengeluaran</h4><div class="btn-row">' +
+      (menuOk('Pengeluaran', 'C') ? '<button class="btn btn-primary btn-sm" id="tbPrint">🖨️ Cetak</button>' : '') + '</div></div><div class="panel-body"><div class="filters">' +
+      blnOptsInput(['tb_bln', TBP.bln]) + '<div class="fg" style="min-width:300px"><label for="tb_jen">Jenis Biaya (kode jenis)</label><select id="tb_jen" class="form-control">' + optsHtml(jenPglOpts(), TBP.jen, 'Semua yang ada transaksinya (satu lembar per jenis)') + '</select></div>' +
+      '</div><div id="lapBody"></div></div></div>';
+    $('#tb_bln').addEventListener('change', e => { if (!e.target.value) return; TBP.bln = e.target.value; ensureRange(TBP.bln + '-01').then(renderTBBody, showErr); renderTBBody(); });
+    $('#tb_jen').addEventListener('change', e => { TBP.jen = e.target.value; renderTBBody(); });
+    if ($('#tbPrint')) $('#tbPrint').addEventListener('click', () => openPrintDlg({
+      scope: 'Pengeluaran', orient: 'portrait', title: 'TANDA BUKTI PENGELUARAN', ket: () => 'Tanda bukti pengeluaran ' + blnLabel(TBP.bln) + (TBP.jen ? ' ' + TBP.jen : ''),
+      build: (info, o) => { const js = tbJens(); if (!js.length) return kopHtml(info.settings, titleHtml(o.title), metaHtml('', o)) + '<p>Tidak ada pengeluaran pada bulan ini.</p>';
+        return js.map((j, i) => '<div class="pr-tbp' + (i ? ' pr-pb' : '') + '">' + kopHtml(info.settings, titleHtml(o.title), metaHtml('', o)) + tbHtml(tbData(j), info, true) + sign4Html(info.signers, o, info.settings) + '</div>').join(''); }
+    }));
+    ensureRange(TBP.bln + '-01').then(renderTBBody, showErr);
+    renderTBBody();
+  }
+  function renderTBBody() {
+    const box = $('#lapBody'); if (!box) return;
+    const js = tbJens();
+    box.innerHTML = js.length ? js.map(j => '<div class="lk-title">TANDA BUKTI PENGELUARAN</div>' + tbHtml(tbData(j), null, false) + '<div style="height:22px"></div>').join('')
+      : '<div class="muted" style="padding:16px">Tidak ada pengeluaran pada ' + esc(blnLabel(TBP.bln)) + '.</div>';
   }
   // SPTB: semua jenis F.02 (F.02.01 dst), dirinci per sub jenis, subtotal per jenis, grand total
   const SP = { bln: today().slice(0, 7), nol: false };
@@ -2547,7 +2620,7 @@
       return live(dk).filter(r => !r._pend && r.tanggal <= akhir).reduce((t, r) => t + Math.max(0, rpNum(r.nominal) - (paid[r.id] || 0)), 0); };
     const snap = pos => nrLatest(pos, akhir).map(r => ({ ref: r.ref, v: rpNum(r.nominal), tgl: r.tanggal }));
     const lrDari = start ? addDays(start, 1) : akhir.slice(0, 4) + '-01-01';
-    const lr = lrDari <= akhir ? lrCalc(lrDari, akhir).bersih : 0;
+    const lr = lrDari <= akhir ? lrCalc(lrDari, akhir).bersihAk : 0;   // akrual: hutang dihitung saat dicatat
     return { kas: kas, piut: sisa('piutang', 'Piutang'), hut: sisa('hutang', 'Hutang'), pers: snap('PERSEDIAAN'), aset: snap('ASET_TETAP'), asetL: snap('ASET_LAIN'), kewL: snap('KEWAJIBAN_LAIN'), modal: modal ? rpNum(modal.nominal) : 0, start: start, lr: lr, lrDari: lrDari };
   }
   function nrModel() {
@@ -2582,7 +2655,7 @@
     m.selisih = TA[0] - TK[0] - TM[0];
     return m;
   }
-  const NR_NOTE = 'Kas/Bank = saldo awal per tempat penyimpanan + pendapatan + penerimaan piutang - pengeluaran - pembayaran hutang manual setelah tanggal saldo awal. Piutang dan hutang = sisa belum lunas per akhir bulan. Persediaan, aset tetap, aset/kewajiban lain = nilai terakhir yang diisi di data manual. Laba/rugi = laba bersih (seperti Laporan Laba Rugi) sejak tanggal modal awal. Penyusutan aset belum dihitung. Selisih bukan 0 berarti data manual (modal awal, saldo, persediaan, aset) belum lengkap atau berubah tanpa transaksi.';
+  const NR_NOTE = 'Kas/Bank = saldo awal per tempat penyimpanan + pendapatan + penerimaan piutang - pengeluaran - pembayaran hutang manual setelah tanggal saldo awal. Piutang dan hutang = sisa belum lunas per akhir bulan. Persediaan, aset tetap, aset/kewajiban lain = nilai terakhir yang diisi di data manual. Laba/rugi = laba bersih sejak tanggal modal awal dengan dasar akrual (hutang dihitung saat dicatat, pembayarannya tidak dihitung lagi), sehingga bisa berbeda dari Laporan Laba Rugi yang menghitung pembayaran hutang. Penyusutan aset belum dihitung. Selisih bukan 0 berarti data manual (modal awal, saldo, persediaan, aset) belum lengkap atau berubah tanpa transaksi.';
   function renderNR() {
     const canI = menuOk('Neraca', 'I');
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>🏦 Laporan Neraca</h4><div class="btn-row">' +
@@ -2661,8 +2734,7 @@
     m.rows.push(pr('4', 'Margin operasional (3 ÷ 1)', 'op', 'A'));
     m.rows.push(pr('5', 'Rasio biaya (2 ÷ 1)', 'B', 'A'));
     m.rows.push(mtxRow(m, '', '6', 'F.04', 'Piutang baru', f('P1')));
-    m.rows.push(mtxRow(m, '', '7', 'F.03', 'Hutang baru di luar pengeluaran F.02', f('H1')));
-    m.rows.push(mtxRow(m, 'tot', '8', '', 'Laba bersih (3 + 6 - 7)', f('bersih')));
+    m.rows.push(mtxRow(m, 'tot', '7', '', 'Laba bersih (3 + 6)', f('bersih')));
     return m;
   }
   const rpPendek = n => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e9 ? s + (Math.round(a / 1e8) / 10).toLocaleString('id-ID') + ' M' : a >= 1e6 ? s + (Math.round(a / 1e5) / 10).toLocaleString('id-ID') + ' jt' : a >= 1e3 ? s + Math.round(a / 1e3) + ' rb' : s + a; };
