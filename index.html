@@ -283,8 +283,8 @@
     #printArea table.pr-meta{width:auto;border-collapse:collapse;font-size:12px}
     #printArea table.pr-meta td{border:none;padding:1px 6px 1px 0;background:none}
     #printArea table{width:100%;border-collapse:collapse;font-size:12px}
-    #printArea th,#printArea td{border:1px solid #475569;padding:5px 8px;text-align:left;vertical-align:top}
-    #printArea table{max-width:100%;box-sizing:border-box}#printArea th,#printArea td{overflow-wrap:anywhere;word-break:break-word}#printArea{overflow:hidden;max-width:100%}
+    #printArea th,#printArea td{border:1px solid #000;padding:5px 8px;text-align:left;vertical-align:top}
+    #printArea table{max-width:100%;box-sizing:border-box}#printArea th,#printArea td{overflow-wrap:anywhere;word-break:break-word}#printArea{overflow:hidden;max-width:100%;box-sizing:border-box;padding:0 2px}
     #printArea th{background:#f1f5f9}
     #printArea table.pr-ls{font-size:11px}#printArea table.pr-ls th.nw,#printArea table.pr-ls td.nw{white-space:nowrap;overflow-wrap:normal;word-break:normal}
     #printArea tr{page-break-inside:avoid}
@@ -293,6 +293,10 @@
     #printArea .pr-signs4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px;page-break-inside:avoid;font-size:11.5px}
     #printArea .pr-signs4 .pr-sign{width:auto}#printArea .pr-signs4 .pr-line{width:80%}
     #printArea .pr-tgl4{text-align:right;margin-top:18px;font-size:12px}
+    /* Rev 20: garis tabel cetak lebih tegas, tidak terpotong di kanan */
+    #printArea table.pr-rf{width:calc(100% - 2px);border:1.5px solid #000}
+    #printArea table.pr-rf th,#printArea table.pr-rf td{border:1px solid #000}
+    #printArea table.pr-rf thead th{border-bottom:1.5px solid #000}
     #printArea .pr-rbj table.pr-rf{font-size:9px;table-layout:auto}
     #printArea .pr-rbj table.pr-rf th,#printArea .pr-rbj table.pr-rf td{padding:2px 4px;font-size:9px}
     #printArea .pr-rbj table.pr-rf th.n,#printArea .pr-rbj table.pr-rf td.n{width:62px;min-width:0}
@@ -302,7 +306,7 @@
     #printArea .pr-rbj .pr-kv td{font-size:11px}
     .tb-kv{border-collapse:collapse;margin:6px 0 12px;font-size:13px}.tb-kv td{border:none!important;padding:3px 6px;vertical-align:top;background:none!important}
     .tb-kv .tb-k{white-space:nowrap;width:150px}.tb-kv .tb-s{width:10px}
-    table.tb-rinc{max-width:420px}#printArea table.tb-rinc{width:60%;max-width:none}
+    div.tb-rinc{margin-top:6px}
     #printArea .pr-pb{page-break-before:always}
     #printArea .pr-space{height:64px}
     #printArea .pr-line{border-top:1px solid #000;width:46%;margin:0 auto 3px}
@@ -539,7 +543,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 18, NEED_CODE_REV = 9;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 20, NEED_CODE_REV = 9;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -2456,8 +2460,8 @@
   // blok tanda tangan 4 orang: Mengetahui (ttd1), Menyetujui (ttd3), Pengelola Keuangan (ttd2), Yang Berhak Menerima (kosong)
   function sign4Html(sg, o, st) {
     sg = sg || {};
-    // jabatan mengikuti format klien; nama, NIK, dan gambar TTD diambil dari Pengaturan (penandatangan 1, 3, 2)
-    const blk = (role, t, jab, nik) => { t = t || {};
+    // Rev 20: jabatan, nama, NIK, dan gambar TTD diambil dari Pengaturan (penandatangan 1, 3, 2); teks bawaan hanya bila jabatan kosong
+    const blk = (role, t, jab, nik) => { t = t || {}; const tj = String(t.jabatan || '').trim(); if (tj && tj.replace(/,$/, '').toLowerCase() !== role.replace(/,$/, '').toLowerCase()) jab = tj;
       return '<div class="pr-sign"><div>' + (role ? esc(role) : '&nbsp;') + '</div><div>' + esc(jab) + '</div><div class="pr-space">' + (t.ttd ? '<img class="pr-ttd" alt="TTD" src="' + esc(t.ttd) + '">' : '') + '</div><div class="pr-line"></div><div><strong>' + (t.nama ? esc(t.nama) : '&nbsp;') + '</strong></div>' + (nik ? '<div>NIK. ' + (t.nip ? esc(t.nip) : '...................') + '</div>' : '') + '</div>'; };
     return '<div class="pr-tgl4">' + esc((st && st.kota ? st.kota + ', ' : '') + fmtId(o.tgl)) + '</div><div class="pr-signs4">' +
       blk('Mengetahui,', sg.left, 'Direktur', 1) + blk('Menyetujui,', sg.mid, 'Manajer Keuangan', 1) + blk('', sg.right, 'Pengelola Keuangan', 1) + blk('', null, 'Yang Berhak Menerima', 0) + '</div>';
@@ -2528,18 +2532,22 @@
     rows.forEach(r => pglVals(r).forEach((x, j) => { t[j] += x; }));
     const jn = by(D.jpengeluaran, 'kode', jen) || { kode: jen, nama: jen || '-' };
     const subs = [...new Set(rows.map(r => r.kode_sub).filter(Boolean))].sort(natCmp);
-    return { jn: jn, t: t, n: rows.length, subs: subs };
+    // Rev 20: rincian per sub jenis, semua sub jenis dalam jenis ini (termasuk yang kosong)
+    const per = {}; rows.forEach(r => { const k = r.kode_sub || ''; const v = pglVals(r); per[k] = (per[k] || [0, 0, 0, 0, 0]).map((y, j) => y + v[j]); });
+    const list = subList(D.jpengeluaran, jen).map(sb => ({ kode: sb.kode, nama: sb.nama, v: per[sb.kode] || [0, 0, 0, 0, 0] }));
+    Object.keys(per).filter(k => !list.some(x => x.kode === k)).sort(natCmp).forEach(k => list.push({ kode: k, nama: k ? k + ' (kode tidak ada di master)' : 'Tanpa sub jenis', v: per[k] }));
+    return { jn: jn, t: t, n: rows.length, subs: subs, list: list };
   }
   function tbHtml(x, info, print) {
     const mid = (info && info.signers && info.signers.mid) || {};
     const dari = (mid.jabatan || 'Manajer Keuangan') + (mid.nama ? ' (' + mid.nama + ')' : '');
     const kv = (k, v, strong) => '<tr><td class="tb-k">' + esc(k) + '</td><td class="tb-s">:</td><td>' + (strong ? '<strong>' + esc(v) + '</strong>' : esc(v)) + '</td></tr>';
-    const rinc = [['Jumlah Kotor', x.t[0]], ['PPN', x.t[1]], ['PPh', x.t[2]], ['Potongan Lain', x.t[3]], ['Dibayarkan', x.t[4]]];
+    const tm = { head: [{ h: 'No', c: 1 }, { h: 'Keterangan' }, { h: 'Nominal', n: 1 }, { h: 'PPN', n: 1 }, { h: 'PPH', n: 1 }, { h: 'Pot. Lain', n: 1 }, { h: 'Jumlah', n: 1 }],
+      rows: x.list.map((r, i) => ({ c: [String(i + 1), r.nama].concat(r.v) })).concat([{ cls: 'tot', c: ['', 'JUMLAH'].concat(x.t) }]) };
     return '<table class="tb-kv"><tbody>' + kv('Sudah terima dari', dari) + kv('Uang sejumlah', rp(x.t[4]), true) + kv('Terbilang', terbilang(x.t[4]), true) +
       kv('Untuk keperluan', 'Pembayaran ' + x.jn.nama + ' bulan ' + blnLabel(TBP.bln) + ' (' + x.n + ' transaksi)') +
-      kv('Jenis Biaya', x.jn.nama) + kv('Kode Rekening', x.jn.kode + (x.subs.length ? ' (' + x.subs.join(', ') + ')' : '')) + '</tbody></table>' +
-      '<table class="' + (print ? 'pr-rf tb-rinc' : 't tidy tb-rinc') + '"><thead><tr><th>Rincian</th><th class="' + (print ? 'n' : 'num') + '">Nominal (Rp)</th></tr></thead><tbody>' +
-      rinc.map((r, i) => '<tr' + (i === 4 ? (print ? ' class="pr-grand"' : ' class="lk-tot"') : '') + '><td>' + (i && i < 4 ? '(-) ' : '') + esc(r[0]) + '</td><td class="' + (print ? 'n' : 'num') + '">' + esc(fmtNum(r[1])) + '</td></tr>').join('') + '</tbody></table>';
+      kv('Jenis Biaya', x.jn.nama) + kv('Kode Rekening', x.jn.kode) + '</tbody></table>' +
+      '<div class="tb-rinc">' + lapTable(tm, print) + '</div>';
   }
   function renderTBP() {
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>🧾 Tanda Bukti Pengeluaran</h4><div class="btn-row">' +
