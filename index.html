@@ -553,7 +553,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 24, NEED_CODE_REV = 11;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 25, NEED_CODE_REV = 12;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -2672,7 +2672,7 @@
   }
 
   /* ====================== Rev 17: NERACA ====================== */
-  const NR_POS = { MODAL_AWAL: 'Modal awal', SALDO_KAS: 'Saldo awal kas/bank', PERSEDIAAN: 'Persediaan obat & BHP', ASET_TETAP: 'Aset tetap', ASET_LAIN: 'Aset lain', KEWAJIBAN_LAIN: 'Kewajiban lain' };
+  const NR_POS = { MODAL_AWAL: 'Modal awal', SALDO_KAS: 'Saldo awal kas/bank', PERSEDIAAN: 'Persediaan obat & BHP', ASET_TETAP: 'Aset tetap', PENYUSUTAN: 'Akumulasi penyusutan / kerugian aset', ASET_LAIN: 'Aset lain', KEWAJIBAN_LAIN: 'Kewajiban lain' };
   const NR = { bln: today().slice(0, 7) };
   // entri terakhir (per ref) untuk pos tertentu dengan tanggal <= akhir
   function nrLatest(pos, akhir) {
@@ -2694,7 +2694,7 @@
     const snap = pos => nrLatest(pos, akhir).map(r => ({ ref: r.ref, v: rpNum(r.nominal), tgl: r.tanggal }));
     const lrDari = start ? addDays(start, 1) : akhir.slice(0, 4) + '-01-01';
     const lr = lrDari <= akhir ? lrCalc(lrDari, akhir).bersihAk : 0;   // akrual: hutang dihitung saat dicatat
-    return { kas: kas, piut: sisa('piutang', 'Piutang'), hut: sisa('hutang', 'Hutang'), pers: snap('PERSEDIAAN'), aset: snap('ASET_TETAP'), asetL: snap('ASET_LAIN'), kewL: snap('KEWAJIBAN_LAIN'), modal: modal ? rpNum(modal.nominal) : 0, start: start, lr: lr, lrDari: lrDari };
+    return { kas: kas, piut: sisa('piutang', 'Piutang'), hut: sisa('hutang', 'Hutang'), pers: snap('PERSEDIAAN'), aset: snap('ASET_TETAP'), susut: snap('PENYUSUTAN'), asetL: snap('ASET_LAIN'), kewL: snap('KEWAJIBAN_LAIN'), modal: modal ? rpNum(modal.nominal) : 0, start: start, lr: lr, lrDari: lrDari };
   }
   function nrModel() {
     const a1 = lastDay(NR.bln), pv = addDays(NR.bln + '-01', -1).slice(0, 7), a0 = lastDay(pv), X = nrCalc(a1), Y = nrCalc(a0);
@@ -2708,10 +2708,12 @@
     refs(X.kas, Y.kas).forEach(c => row('sub', '', c === '-' ? 'Sumber dana belum diisi' : lbl.simpan(c), X.kas[c] || 0, Y.kas[c] || 0));
     row('jen', '2', 'Piutang (belum lunas)', X.piut, Y.piut);
     row('jen', '3', 'Persediaan obat & BHP', sumL(X.pers), sumL(Y.pers));
-    row('jen', '4', 'Aset tetap', sumL(X.aset), sumL(Y.aset));
+    row('jen', '4', 'Aset tetap (bersih)', sumL(X.aset) - sumL(X.susut), sumL(Y.aset) - sumL(Y.susut));
     const la = lst(X.aset, Y.aset); Object.keys(la).sort(natCmp).forEach(k => row('sub', '', k || 'Aset tetap', la[k][0], la[k][1]));
+    // Rev 25: penyusutan & kerugian aset (dulu F.02.12) mengurangi aset tetap dan modal
+    if (X.susut.length || Y.susut.length) { const ls = lst(X.susut, Y.susut); Object.keys(ls).sort(natCmp).forEach(k => row('sub', '', '(-) ' + (k || 'Akumulasi penyusutan / kerugian aset'), -ls[k][0], -ls[k][1])); }
     if (X.asetL.length || Y.asetL.length) { row('jen', '5', 'Aset lain', sumL(X.asetL), sumL(Y.asetL)); const lb = lst(X.asetL, Y.asetL); Object.keys(lb).sort(natCmp).forEach(k => row('sub', '', k || 'Aset lain', lb[k][0], lb[k][1])); }
-    const TA = [X, Y].map(Z => sumO(Z.kas) + Z.piut + sumL(Z.pers) + sumL(Z.aset) + sumL(Z.asetL));
+    const TA = [X, Y].map(Z => sumO(Z.kas) + Z.piut + sumL(Z.pers) + sumL(Z.aset) - sumL(Z.susut) + sumL(Z.asetL));
     row('tot', '', 'JUMLAH ASET', TA[0], TA[1]);
     row('sec', 'B', 'KEWAJIBAN', '', '');
     row('jen', '1', 'Hutang (belum lunas)', X.hut, Y.hut);
@@ -2721,21 +2723,22 @@
     row('sec', 'C', 'MODAL', '', '');
     row('jen', '1', 'Modal awal' + (X.start ? ' (per ' + fmtShort(X.start) + ')' : ''), X.modal, Y.modal);
     row('jen', '2', 'Laba / rugi sejak ' + fmtShort(X.lrDari), X.lr, Y.lr);
-    const TM = [X.modal + X.lr, Y.modal + Y.lr];
+    if (X.susut.length || Y.susut.length) row('jen', '3', '(-) Penyusutan / kerugian aset', -sumL(X.susut), -sumL(Y.susut));
+    const TM = [X.modal + X.lr - sumL(X.susut), Y.modal + Y.lr - sumL(Y.susut)];
     row('tot', '', 'JUMLAH MODAL', TM[0], TM[1]);
     row('tot', '', 'JUMLAH KEWAJIBAN + MODAL', TK[0] + TM[0], TK[1] + TM[1]);
     row('sub', '', 'Selisih (Aset - Kewajiban - Modal), seharusnya 0', TA[0] - TK[0] - TM[0], TA[1] - TK[1] - TM[1]);
     m.selisih = TA[0] - TK[0] - TM[0];
     return m;
   }
-  const NR_NOTE = 'Kas/Bank = saldo awal per tempat penyimpanan + pendapatan + penerimaan piutang - pengeluaran - pembayaran hutang manual setelah tanggal saldo awal. Piutang dan hutang = sisa belum lunas per akhir bulan. Persediaan, aset tetap, aset/kewajiban lain = nilai terakhir yang diisi di data manual. Laba/rugi = laba bersih sejak tanggal modal awal dengan dasar akrual (hutang dihitung saat dicatat, pembayarannya tidak dihitung lagi), sehingga bisa berbeda dari Laporan Laba Rugi yang menghitung pembayaran hutang. Penyusutan aset belum dihitung. Selisih bukan 0 berarti data manual (modal awal, saldo, persediaan, aset) belum lengkap atau berubah tanpa transaksi.';
+  const NR_NOTE = 'Kas/Bank = saldo awal per tempat penyimpanan + pendapatan + penerimaan piutang - pengeluaran - pembayaran hutang manual setelah tanggal saldo awal. Piutang dan hutang = sisa belum lunas per akhir bulan. Persediaan, aset tetap, aset/kewajiban lain = nilai terakhir yang diisi di data manual. Laba/rugi = laba bersih sejak tanggal modal awal dengan dasar akrual (hutang dihitung saat dicatat, pembayarannya tidak dihitung lagi), sehingga bisa berbeda dari Laporan Laba Rugi yang menghitung pembayaran hutang. Penyusutan dan kerugian aset (obat kadaluarsa, barang rusak, penurunan nilai) diisi manual sebagai Akumulasi penyusutan, mengurangi aset tetap dan modal. Selisih bukan 0 berarti data manual (modal awal, saldo, persediaan, aset) belum lengkap atau berubah tanpa transaksi.';
   function renderNR() {
     const canI = menuOk('Neraca', 'I');
     $('#view').innerHTML = '<div class="panel"><div class="panel-head"><h4>🏦 Laporan Neraca</h4><div class="btn-row">' +
       (menuOk('Neraca', 'C') ? '<button class="btn btn-outline btn-sm" id="nrCsv">⬇️ CSV</button><button class="btn btn-primary btn-sm" id="nrPrint">🖨️ Cetak</button>' : '') + '</div></div><div class="panel-body"><div class="filters">' +
       '<div class="fg"><label for="nr_bln">Per akhir bulan</label><input type="month" id="nr_bln" class="form-control" value="' + esc(NR.bln) + '"></div></div><div id="lapBody"></div></div></div>' +
       '<div class="panel"><div class="panel-head"><h4>✍️ Data manual neraca</h4><div class="btn-row">' + (canI ? '<button class="btn btn-primary btn-sm" id="nrAdd">+ Tambah</button>' : '') + '</div></div><div class="panel-body">' +
-      '<div class="note-box" style="margin-bottom:10px">Isi sekali <b>Modal awal</b> dan <b>Saldo awal kas/bank</b> (per tempat penyimpanan) pada tanggal yang sama, misalnya akhir bulan sebelum mulai memakai SIMAJU. <b>Persediaan</b> dan <b>Aset tetap</b> diisi nilainya per tanggal (mis. hasil stok opname tiap akhir bulan); neraca memakai nilai terakhir sampai akhir bulan yang dipilih.</div>' +
+      '<div class="note-box" style="margin-bottom:10px">Isi sekali <b>Modal awal</b> dan <b>Saldo awal kas/bank</b> (per tempat penyimpanan) pada tanggal yang sama, misalnya akhir bulan sebelum mulai memakai SIMAJU. <b>Persediaan</b>, <b>Aset tetap</b>, dan <b>Akumulasi penyusutan / kerugian aset</b> (dulu kode F.02.12) diisi nilainya per tanggal (mis. hasil stok opname tiap akhir bulan); neraca memakai nilai terakhir sampai akhir bulan yang dipilih.</div>' +
       '<div class="table-responsive"><table class="t tidy"><thead><tr><th>Tanggal</th><th>Pos</th><th>Rincian</th><th class="num">Nominal</th><th>Keterangan</th><th class="act">Aksi</th></tr></thead><tbody>' +
       (D.neraca.length ? D.neraca.slice().sort((a, b) => b.tanggal.localeCompare(a.tanggal) || a.pos.localeCompare(b.pos)).map(r => '<tr><td class="dt">' + esc(fmtShort(r.tanggal)) + '</td><td>' + esc(NR_POS[r.pos] || r.pos) + '</td><td>' + esc(r.pos === 'SALDO_KAS' ? lbl.simpan(r.ref) : (r.ref || '-')) + '</td><td class="num">' + esc(rp(rpNum(r.nominal))) + '</td><td>' + esc(r.keterangan || '-') + '</td><td class="act">' +
         (menuOk('Neraca', 'E') ? '<button type="button" class="btn btn-outline btn-sm btn-ic" data-nre="' + esc(r.id) + '" title="Ubah" aria-label="Ubah">✏️</button>' : '') + (menuOk('Neraca', 'D') ? '<button type="button" class="btn btn-danger btn-sm btn-ic" data-nrd="' + esc(r.id) + '" title="Hapus" aria-label="Hapus">🗑️</button>' : '') + '</td></tr>').join('')
@@ -2779,7 +2782,7 @@
       '</div><div class="form-actions"><button type="button" class="btn btn-outline" data-act="close-modal">Batal</button><button type="submit" class="btn btn-primary">💾 Simpan</button></div></form>');
     const refBox = () => { const pos = $('#nf_pos').value, cur = r.ref || '';
       $('#nf_refBox').innerHTML = pos === 'SALDO_KAS' ? '<label for="nf_ref">Tempat penyimpanan *</label><select id="nf_ref" class="form-control">' + optsHtml(simpanOpts(), cur, '— Pilih —') + '</select>'
-        : (pos === 'ASET_TETAP' || pos === 'ASET_LAIN' || pos === 'KEWAJIBAN_LAIN') ? '<label for="nf_ref">Rincian (nama aset / kelompok)</label><input id="nf_ref" class="form-control" maxlength="80" value="' + esc(cur) + '" placeholder="mis. Peralatan medis">' : ''; };
+        : (pos === 'ASET_TETAP' || pos === 'PENYUSUTAN' || pos === 'ASET_LAIN' || pos === 'KEWAJIBAN_LAIN') ? '<label for="nf_ref">Rincian (nama aset / kelompok)</label><input id="nf_ref" class="form-control" maxlength="80" value="' + esc(cur) + '" placeholder="mis. Peralatan medis">' : ''; };
     refBox(); $('#nf_pos').addEventListener('change', refBox);
     const form = $('#frmNr'); wireRp(form);
     form.addEventListener('submit', async e => {
@@ -3132,7 +3135,24 @@
       inp('folder_nota', 'Alamat atau ID folder nota', true, 'https://drive.google.com/drive/folders/…') +
       '<div class="fg full"><h5 style="margin:10px 0 0">🔒 Tutup periode</h5><small>Data sampai tanggal ini terkunci: hanya Admin yang dapat menambah, mengubah, atau menghapusnya. Kosongkan bila tidak ada periode yang ditutup.</small></div>' +
       inp('tutup_sampai', 'Tutup sampai tanggal', false, '', 'date') +
-      '</div><div class="form-actions"><button type="submit" class="btn btn-primary">💾 Simpan Pengaturan</button></div></form></div></div>';
+      '</div><div class="form-actions"><button type="submit" class="btn btn-primary">💾 Simpan Pengaturan</button></div></form></div></div>' +
+      (state.me && state.me.role === 'Admin' && (D.jpengeluaran || []).some(x => x.kode === 'F.02.13') ? '<div class="panel"><div class="panel-head"><h4>🧹 Rapikan kode pengeluaran (sekali jalan)</h4></div><div class="panel-body">' +
+        '<p style="margin:0 0 10px">Menghapus <b>F.02.12 Biaya Penyusutan</b> beserta sub jenisnya (penyusutan pindah ke Neraca), lalu mengganti <b>F.02.13 Biaya Lainya</b> menjadi <b>F.02.12</b>. Kode di semua data pengeluaran, hutang, dan RAB yang memakai F.02.13 ikut diganti otomatis.</p>' +
+        '<button type="button" class="btn btn-primary" id="btnRapi">🧹 Periksa & rapikan</button></div></div>' : '');
+    if ($('#btnRapi')) $('#btnRapi').addEventListener('click', async () => {
+      try {
+        const x = (await call('rapikanKodeF02', false)).info;
+        if (x.sudah) { Swal.fire('Sudah rapi', 'F.02.13 sudah tidak ada di master.', 'info'); return; }
+        const li = a => a.length ? '<ul style="text-align:left;margin:4px 0 8px 18px">' + a.map(v => '<li>' + esc(v) + '</li>').join('') + '</ul>' : '<div>-</div>';
+        if (x.pgl_hapus || x.htg_hapus) { Swal.fire('Belum bisa', 'Masih ada ' + x.pgl_hapus + ' pengeluaran dan ' + x.htg_hapus + ' hutang yang memakai kode F.02.12 (Penyusutan). Ubah dulu kodenya ke jenis lain di Database, lalu ulangi.', 'warning'); return; }
+        const ok = await Swal.fire({ title: 'Rapikan kode?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Ya, rapikan', cancelButtonText: 'Batal', width: 640,
+          html: '<div style="text-align:left;font-size:13.5px"><b>Dihapus:</b>' + li(x.master_hapus) + (x.rab_hapus ? '<div>Target RAB penyusutan yang ikut dihapus: ' + x.rab_hapus + ' baris</div>' : '') +
+            '<b>Diganti:</b>' + li(x.master_ganti) + '<div>Data yang ikut diganti kodenya: ' + x.pgl_ganti + ' pengeluaran, ' + x.htg_ganti + ' hutang, ' + x.rab_ganti + ' baris RAB.</div><div style="margin-top:8px">Langkah ini tidak bisa dibatalkan dari aplikasi.</div></div>' });
+        if (!ok || !ok.isConfirmed) return;
+        await call('rapikanKodeF02', true);
+        Swal.fire('Selesai', 'Kode sudah dirapikan. Aplikasi dimuat ulang.', 'success').then(() => location.reload());
+      } catch (err) { showErr(err); }
+    });
     ['ttd1', 'ttd2', 'ttd3'].forEach(p => {
       const nm = $('#st_' + p + '_nama'), jb = $('#st_' + p + '_jabatan'), nk = $('#st_' + p + '_nip');
       nm.addEventListener('change', () => { const x = peg.find(y => y.nama === nm.value.trim()); if (x) { if (x.nik) nk.value = x.nik; if (x.jabatan && !jb.value.trim()) jb.value = x.jabatan; } });
