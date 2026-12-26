@@ -445,6 +445,8 @@
     .cc-info td:nth-child(odd){color:var(--muted);width:110px}
     .tab-row{flex-wrap:wrap}
     .auto-in[readonly]{background:#f8fafc;color:#334155;border-style:dashed}
+    .nota-row{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-items:end}.nota-row .nota-note{grid-column:1/-1;font-size:12px}
+    @media(min-width:768px){.nota-row{grid-template-columns:1.3fr 1fr 1fr 1fr 1.2fr}}
     .auto-val{display:flex;align-items:center;min-height:36px;padding:6px 10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:13px;color:#334155}
     .lk-tbl .lk-jen td{font-weight:700;background:#fff7f8}
     .lk-tbl.mtx th,.lk-tbl.mtx td{padding:7px 6px;font-size:12px;white-space:nowrap}
@@ -543,7 +545,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 21, NEED_CODE_REV = 10;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 22, NEED_CODE_REV = 10;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -1136,8 +1138,13 @@
   // Rev 21: tampilan "Dibayarkan" langsung di form Tambah/Ubah Pengeluaran & Hutang
   function wireBayar(form) {
     const pl = $('#f_pot_lain'); if (!pl) return;
-    const box = document.createElement('div'); box.className = 'fg'; box.innerHTML = '<label>Dibayarkan (Nominal - PPN - PPh - Pot. Lain)</label><div class="auto-val" id="f_bayar_lbl"></div>';
-    pl.closest('.fg').insertAdjacentElement('afterend', box);
+    // Rev 22: Nominal, PPN, PPh, Pot. Lain, Dibayarkan berderet satu baris seperti nota (sama di Pengeluaran & Hutang)
+    const box = document.createElement('div'); box.className = 'fg'; box.innerHTML = '<label>Dibayarkan</label><div class="auto-val" id="f_bayar_lbl"></div>';
+    const row = document.createElement('div'); row.className = 'fg full nota-row';
+    const nomFg = $('#f_nominal').closest('.fg'); nomFg.parentNode.insertBefore(row, nomFg);
+    ['nominal', 'ppn', 'pph', 'pot_lain'].forEach(f => { const fg = $('#f_' + f).closest('.fg'); $$('.hint, small', fg).forEach(h => h.remove()); row.appendChild(fg); });
+    row.appendChild(box);
+    const nt = document.createElement('div'); nt.className = 'muted nota-note'; nt.textContent = 'PPN, PPh, dan potongan lain opsional (seperti di nota). Dibayarkan = Nominal - PPN - PPh - Pot. Lain.'; row.appendChild(nt);
     const g = f => rpNum(($('#f_' + f) || {}).value), upd = () => { const b = g('nominal') - g('ppn') - g('pph') - g('pot_lain'); $('#f_bayar_lbl').textContent = rp(b); $('#f_bayar_lbl').classList.toggle('neg', b < 0); };
     const prev = form._onRp; form._onRp = el => { if (prev) prev(el); upd(); }; upd();
     return upd;
