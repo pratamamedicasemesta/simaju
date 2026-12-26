@@ -543,7 +543,7 @@
   const monthStart = () => today().slice(0, 8) + '01';
   const lastDay = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
   const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const UI_REV = 20, NEED_CODE_REV = 9;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+  const UI_REV = 21, NEED_CODE_REV = 10;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
   const SEP = '. ';
   const PAGE = 25;
   const MAX_BARIS = 60;
@@ -904,6 +904,7 @@
   const petugasNama = u => { const x = petugasList().find(p => p.username === u); return u ? (x ? x.nama : u) : '-'; };
   const petugasOpts = it => { const L = petugasList().map(p => ({ v: p.username, l: p.nama + ' (' + p.username + ')' })); if (it && it.petugas && !L.some(o => o.v === it.petugas)) L.push({ v: it.petugas, l: it.petugas + ' (akun sudah dihapus)' }); return L; };
   const potOf = r => rpNum(r.ppn) + rpNum(r.pph) + rpNum(r.pot_lain);   // Rev 17: total potongan pengeluaran
+  const potInfo = r => potOf(r) ? '<br><small class="muted">' + ['ppn', 'pph', 'pot_lain'].filter(f => rpNum(r[f])).map(f => ({ ppn: 'PPN', pph: 'PPh', pot_lain: 'Pot' })[f] + ' ' + fmtNum(rpNum(r[f]))).join(' · ') + '<br>Dibayarkan ' + esc(fmtNum(rpNum(r.nominal) - potOf(r))) + '</small>' : '';
   const sisaOf = r => Math.max(0, rpNum(r.nominal) - rpNum(r.terbayar));
   // Rev 11: hutang kredit (tenor bulanan). Status cicilan bulan ym dihitung dari semua pembayaran hutang itu di bulan tsb (lewat Pengeluaran maupun manual).
   const TGL_OPTS = () => Array.from({ length: 31 }, (_, i) => ({ v: String(i + 1), l: 'Tgl ' + (i + 1) }));
@@ -1014,6 +1015,9 @@
       fields: [
         { n: 'tanggal', l: 'Tanggal *', t: 'date', req: 1 },
         { n: 'nominal', l: 'Nominal (Rp) *', t: 'rp', req: 1 },
+        { n: 'ppn', l: 'PPN (Rp)', t: 'rp', hint: 'Opsional, seperti di nota. Dibayarkan = Nominal - PPN - PPh - Potongan lain.' },
+        { n: 'pph', l: 'PPh (Rp)', t: 'rp' },
+        { n: 'pot_lain', l: 'Potongan Lain (Rp)', t: 'rp' },
         { n: 'keterangan', l: 'Keterangan *', req: 1, full: 1 },
         { n: 'kode_jenis', l: 'Jenis Pengeluaran *', t: 'select', req: 1, opts: jkJenisOpts },
         { n: 'kode_sub', l: 'Sub Jenis Pengeluaran *', t: 'select', req: 1, dependsOn: 'kode_jenis', opts: r => jkSubOpts(r.kode_jenis) },
@@ -1022,9 +1026,6 @@
         { n: 'id_hutang', l: 'Hutang yang dibayar', t: 'select', dependsOn: 'supplier_hutang', ph: '— Pilih hutang —', opts: r => hutangOpts(r.supplier_hutang, r.id) },
         { n: 'no_nota', l: 'No. Nota', hint: 'Bila Supplier Hutang diisi, terisi otomatis dari nota hutang yang dibayar.' },
         { n: 'penyimpanan', l: 'Sumber Dana', t: 'select', opts: simpanOpts, ph: '— Tidak diisi —' },
-        { n: 'ppn', l: 'PPN (Rp)', t: 'rp', hint: 'Opsional. Jumlah = Nominal - PPN - PPH - Potongan lain.' },
-        { n: 'pph', l: 'PPH (Rp)', t: 'rp' },
-        { n: 'pot_lain', l: 'Potongan Lain (Rp)', t: 'rp' },
         { n: 'nota', l: 'Upload Nota (JPG/PNG/PDF)', t: 'file', full: 1 }
       ]
     },
@@ -1033,6 +1034,9 @@
       fields: [
         { n: 'tanggal', l: 'Tanggal *', t: 'date', req: 1 },
         { n: 'nominal', l: 'Nominal (Rp) *', t: 'rp', req: 1 },
+        { n: 'ppn', l: 'PPN (Rp)', t: 'rp', hint: 'Opsional, seperti di nota. Dibayarkan = Nominal - PPN - PPh - Potongan lain.' },
+        { n: 'pph', l: 'PPh (Rp)', t: 'rp' },
+        { n: 'pot_lain', l: 'Potongan Lain (Rp)', t: 'rp' },
         { n: 'keterangan', l: 'Keterangan *', req: 1, full: 1 },
         { n: 'kode_jenis', l: 'Jenis *', t: 'select', req: 1, opts: jkJenisOpts },
         { n: 'kode_sub', l: 'Sub Jenis *', t: 'select', req: 1, dependsOn: 'kode_jenis', opts: r => jkSubOpts(r.kode_jenis) },
@@ -1118,6 +1122,26 @@
     const h = hs.value ? by(D.hutang, 'id', hs.value) : null;
     nota.readOnly = true; nota.classList.add('auto-in'); nota.value = h ? (h.no_nota || '') : ''; nota.placeholder = h ? '(hutang tanpa nota)' : 'otomatis dari hutang';
   }
+  // Rev 21: total yang dibayarkan seperti nota = Nominal - PPN - PPh - Potongan lain
+  const bayarOf = r => rpNum(r.nominal) - rpNum(r.ppn) - rpNum(r.pph) - rpNum(r.pot_lain);
+  // Rev 21: pilih hutang di Pengeluaran -> nominal (sisa) dan PPN/PPh/potongan dari hutang ikut terisi bila masih kosong.
+  // Potongan hanya disalin bila hutang belum pernah dibayar dan nominal = nominal hutang (pelunasan penuh).
+  function isiDariHutang(id, get) {
+    const h = id ? by(D.hutang, 'id', id) : null; if (!h) return;
+    const nom = get('nominal'); if (!nom) return;
+    if (!rpNum(nom.value)) nom.value = fmtNum(sisaOf(h));
+    if (rpNum(h.terbayar) === 0 && rpNum(nom.value) === rpNum(h.nominal))
+      ['ppn', 'pph', 'pot_lain'].forEach(f => { const el = get(f); if (el && !rpNum(el.value) && rpNum(h[f])) el.value = fmtNum(rpNum(h[f])); });
+  }
+  // Rev 21: tampilan "Dibayarkan" langsung di form Tambah/Ubah Pengeluaran & Hutang
+  function wireBayar(form) {
+    const pl = $('#f_pot_lain'); if (!pl) return;
+    const box = document.createElement('div'); box.className = 'fg'; box.innerHTML = '<label>Dibayarkan (Nominal - PPN - PPh - Pot. Lain)</label><div class="auto-val" id="f_bayar_lbl"></div>';
+    pl.closest('.fg').insertAdjacentElement('afterend', box);
+    const g = f => rpNum(($('#f_' + f) || {}).value), upd = () => { const b = g('nominal') - g('ppn') - g('pph') - g('pot_lain'); $('#f_bayar_lbl').textContent = rp(b); $('#f_bayar_lbl').classList.toggle('neg', b < 0); };
+    const prev = form._onRp; form._onRp = el => { if (prev) prev(el); upd(); }; upd();
+    return upd;
+  }
   function wireRp(root) {
     root.addEventListener('input', e => {
       const el = e.target;
@@ -1135,10 +1159,11 @@
       if (!dep || !sel) return;
       dep.addEventListener('change', () => { sel.innerHTML = optsHtml(f.opts(Object.assign({}, rec, { [f.dependsOn]: dep.value })), sel.value, f.ph); });
     });
+    const upd = (tbl === 'Pengeluaran' || tbl === 'Hutang') ? wireBayar(form) : null;
     if (tbl === 'Pengeluaran') {
       const nota = $('#f_no_nota'), sup = $('#f_supplier_hutang'), hs = $('#f_id_hutang');
       sup.addEventListener('change', () => { notaIkutHutang(sup, hs, nota, true); });
-      hs.addEventListener('change', () => { notaIkutHutang(sup, hs, nota); });
+      hs.addEventListener('change', () => { notaIkutHutang(sup, hs, nota); isiDariHutang(hs.value, f => $('#f_' + f)); if (upd) upd(); });
       notaIkutHutang(sup, hs, nota);
     }
     if (tbl === 'Pendapatan') {
@@ -1380,6 +1405,10 @@
     pgl: { req: ['keterangan', 'nominal', 'kode_jenis', 'kode_sub'], cols: [
       { n: 'keterangan', h: 'Keterangan *', t: 'txt', w: 190 },
       { n: 'nominal', h: 'Nominal (Rp) *', t: 'rp', w: 130 },
+      { n: 'ppn', h: 'PPN', t: 'rp', w: 110 },
+      { n: 'pph', h: 'PPh', t: 'rp', w: 110 },
+      { n: 'pot_lain', h: 'Pot. Lain', t: 'rp', w: 110 },
+      { n: '_bayar', h: 'Dibayarkan', t: 'bayar', w: 120 },
       { n: 'kode_jenis', h: 'Jenis Pengeluaran *', t: 'sel', opts: jkJenisOpts, w: 200 },
       { n: 'kode_sub', h: 'Sub Jenis Pengeluaran *', t: 'sel', opts: it => jkSubOpts(it.kode_jenis), dep: 'kode_jenis', w: 220 },
       { n: 'supplier', h: 'Supplier', t: 'pihak', w: 180 },
@@ -1387,13 +1416,14 @@
       { n: 'no_nota', h: 'No. Nota', t: 'txt', w: 110 },
       { n: 'id_hutang', h: 'Hutang yang dibayar', t: 'sel', opts: it => hutangOpts(it.supplier_hutang), ph: '— Pilih hutang —', w: 210 },
       { n: 'nota', h: 'Upload Nota', t: 'file', w: 190 },
-      { n: 'penyimpanan', h: 'Sumber Dana', t: 'sel', opts: simpanOpts, ph: '—', w: 120 },
-      { n: 'ppn', h: 'PPN', t: 'rp', w: 110 },
-      { n: 'pph', h: 'PPH', t: 'rp', w: 110 },
-      { n: 'pot_lain', h: 'Pot. Lain', t: 'rp', w: 110 }] },
+      { n: 'penyimpanan', h: 'Sumber Dana', t: 'sel', opts: simpanOpts, ph: '—', w: 120 }] },
     htg: { req: ['keterangan', 'nominal', 'kode_jenis', 'kode_sub', 'supplier'], cols: [
       { n: 'keterangan', h: 'Keterangan *', t: 'txt', w: 200 },
       { n: 'nominal', h: 'Nominal (Rp) *', t: 'rp', w: 140 },
+      { n: 'ppn', h: 'PPN', t: 'rp', w: 110 },
+      { n: 'pph', h: 'PPh', t: 'rp', w: 110 },
+      { n: 'pot_lain', h: 'Pot. Lain', t: 'rp', w: 110 },
+      { n: '_bayar', h: 'Dibayarkan', t: 'bayar', w: 120 },
       { n: 'kode_jenis', h: 'Jenis *', t: 'sel', opts: jkJenisOpts, w: 200 },
       { n: 'kode_sub', h: 'Sub Jenis *', t: 'sel', opts: it => jkSubOpts(it.kode_jenis), dep: 'kode_jenis', w: 220 },
       { n: 'supplier', h: 'Supplier Hutang *', t: 'pihak', w: 200 },
@@ -1413,6 +1443,7 @@
     const v = it[c.n] == null || it[c.n] === '' ? (c.def && by(D.penyimpanan, 'kode', c.def) ? c.def : '') : it[c.n], st = ' style="min-width:' + (c.w || 140) + 'px"';
     if (c.t === 'sel') return '<select class="form-control" data-n="' + c.n + '"' + st + '>' + optsHtml(c.opts(it), v, c.ph || '— Pilih —') + '</select>';
     if (c.t === 'me') return '<input type="hidden" data-n="' + c.n + '" value="' + esc(state.me ? state.me.username : '') + '"><div class="auto-val"' + st + '>👤 ' + esc(state.me ? state.me.nama || state.me.username : '-') + '</div>';
+    if (c.t === 'bayar') return '<div class="auto-val in-bayar"' + st + '>' + esc(rp(bayarOf(it))) + '</div>';   // Rev 21: Nominal - PPN - PPh - Pot. Lain
     if (c.t === 'auto') return '<input type="hidden" data-n="' + c.n + '" value="' + esc(v) + '"><div class="auto-val"' + st + '>' + tarifLbl(it.kode_sub, v) + '</div>';
     if (c.t === 'pihak') return '<select class="form-control" data-n="' + c.n + '"' + st + '>' + optsHtml(pihakOpts(c.first), v, '— Pilih —') + '</select>';
     if (c.t === 'rp') return '<input class="form-control rp" data-n="' + c.n + '" inputmode="numeric" autocomplete="off" placeholder="0" value="' + esc(fmtRpInput(v)) + '"' + st + '>';
@@ -1433,7 +1464,7 @@
       '<form id="frmIn" novalidate><div class="rh-top"><div class="fg"><label for="inTgl">Tanggal *</label><input type="date" id="inTgl" class="form-control" value="' + esc(tgl) + '" max="' + today() + '"></div>' +
       '<div class="muted" style="font-size:12.5px;max-width:560px">' + (k === 'pdp' ? 'Nominal diisi manual. Bila jenis tarif punya nominal bawaan, kolom nominal terisi otomatis dan tetap bisa diubah.' : k === 'pgl' ? autoHutangNote() + (notaSiap() ? '' : '<br>⚠️ Folder nota belum diatur: upload nota belum bisa dipakai sampai Admin mengisinya di Pengaturan.') : k === 'htg' ? 'Status awal Belum Lunas. Pembayaran bertahap dicatat lewat tombol 💳 Cicilan di Database Hutang.' : 'Status awal Belum Lunas. Penerimaan bertahap dicatat lewat tombol 💳 Cicilan di Database Piutang.') + '</div></div>' +
       '<div class="table-responsive"><table class="t tidy in-tbl"><thead><tr><th class="num">No</th>' + cfg.cols.map(c => '<th>' + esc(c.h) + '</th>').join('') + '<th></th></tr></thead><tbody id="inBody">' + rows.map((r, i) => inRowHtml(k, r, i)).join('') + '</tbody></table></div>' +
-      '<div class="in-foot"><button type="button" class="btn btn-outline" data-act="in-add">+ Tambah Baris</button><div class="in-total">Total: <strong id="inTotal">Rp 0</strong> · <span id="inCount">0</span> baris</div></div>' +
+      '<div class="in-foot"><button type="button" class="btn btn-outline" data-act="in-add">+ Tambah Baris</button><div class="in-total">Total: <strong id="inTotal">Rp 0</strong><span style="display:none"> · Dibayarkan <strong id="inBayar">Rp 0</strong></span> · <span id="inCount">0</span> baris</div></div>' +
       '<div class="form-actions"><button type="button" class="btn btn-outline" data-act="in-reset">Kosongkan</button><button type="submit" class="btn btn-primary">💾 Simpan</button></div></form></div></div>';
     const form = $('#frmIn');
     wireRp(form);
@@ -1442,8 +1473,8 @@
       const el = e.target, tr = el.closest('tr'); if (!tr || !el.dataset.n) return;
       if (el.dataset.n === 'kode_jenis') { const sub = tr.querySelector('[data-n="kode_sub"]'); const c = cfg.cols.find(x => x.n === 'kode_sub'); if (sub && c) sub.innerHTML = optsHtml(c.opts({ kode_jenis: el.value }), '', '— Pilih —'); }
       if (el.dataset.n === 'kode_sub' || el.dataset.n === 'kode_jenis') { const tf = tr.querySelector('[data-n="kode_tarif"]'); if (tf) { const sv = (tr.querySelector('[data-n="kode_sub"]') || {}).value || '', t = tarifOfSub(sv); tf.value = t; tf.nextElementSibling.innerHTML = tarifLbl(sv, t); if (t) tf.dispatchEvent(new Event('change', { bubbles: true })); } }
-      if (el.dataset.n === 'supplier_hutang') { const hs = tr.querySelector('[data-n="id_hutang"]'); if (hs) { hs.innerHTML = optsHtml(hutangOpts(el.value), '', '— Pilih hutang —'); notaIkutHutang(el, hs, tr.querySelector('[data-n="no_nota"]'), true); } }
-      if (el.dataset.n === 'id_hutang') notaIkutHutang(tr.querySelector('[data-n="supplier_hutang"]'), el, tr.querySelector('[data-n="no_nota"]'));
+      if (el.dataset.n === 'supplier_hutang') { const hs = tr.querySelector('[data-n="id_hutang"]'); if (hs) { hs.innerHTML = optsHtml(hutangOpts(el.value), '', '— Pilih hutang —'); notaIkutHutang(el, hs, tr.querySelector('[data-n="no_nota"]'), true); if (hs.value) { isiDariHutang(hs.value, f => tr.querySelector('[data-n="' + f + '"]')); inTotals(); } } }
+      if (el.dataset.n === 'id_hutang') { notaIkutHutang(tr.querySelector('[data-n="supplier_hutang"]'), el, tr.querySelector('[data-n="no_nota"]')); isiDariHutang(el.value, f => tr.querySelector('[data-n="' + f + '"]')); inTotals(); }
       if (el.dataset.n === 'kode_tarif') { const t = by(D.tarif, 'kode', el.value), n = tr.querySelector('[data-n="nominal"]'); if (t && t.nominal !== '' && n && !rpNum(n.value)) { n.value = fmtNum(rpNum(t.nominal)); inTotals(); } }
       if (el.dataset.n === 'nota' && el.files[0] && !notaSiap()) { Swal.fire('Folder nota belum diatur', 'Admin perlu mengisi ID folder Google Drive untuk nota di menu Pengaturan.', 'warning'); el.value = ''; }
     });
@@ -1459,9 +1490,11 @@
   }
   function inTotals() {
     const trs = $$('#inBody tr');
-    let t = 0, n = 0;
-    trs.forEach(tr => { const v = rpNum((tr.querySelector('.rp') || {}).value); if (v) { t += v; n++; } });
+    let t = 0, n = 0, tb = 0, adaB = false;
+    trs.forEach(tr => { const v = rpNum((tr.querySelector('.rp') || {}).value); if (v) { t += v; n++; }
+      const bx = tr.querySelector('.in-bayar'); if (bx) { adaB = true; const g = f => rpNum((tr.querySelector('[data-n="' + f + '"]') || {}).value); const b = g('nominal') - g('ppn') - g('pph') - g('pot_lain'); tb += b; bx.textContent = rp(b); bx.classList.toggle('neg', b < 0); } });
     if ($('#inTotal')) { $('#inTotal').textContent = rp(t); $('#inCount').textContent = n; }
+    if ($('#inBayar')) { $('#inBayar').parentNode.style.display = adaB ? '' : 'none'; $('#inBayar').textContent = rp(tb); }
   }
   function inRenumber() { $$('#inBody tr').forEach((tr, i) => { tr.firstChild.textContent = i + 1; }); inTotals(); }
   function inAct(a, b) {
@@ -1532,7 +1565,8 @@
       { h: 'No. Nota', v: r => esc(r.no_nota || '-'), c: r => r.no_nota },
       { h: 'Nota', v: notaLink, c: r => r.nota_url },
       { h: 'Sumber Dana', v: r => esc(lbl.simpan(r.penyimpanan)), c: r => r.penyimpanan ? lbl.simpan(r.penyimpanan) : '' },
-      { h: 'Nominal', cls: 'num', v: r => '<strong>' + esc(rp(rpNum(r.nominal))) + '</strong>' + (potOf(r) ? '<br><small class="muted">' + ['ppn', 'pph', 'pot_lain'].filter(f => rpNum(r[f])).map(f => ({ ppn: 'PPN', pph: 'PPH', pot_lain: 'Pot' })[f] + ' ' + fmtNum(rpNum(r[f]))).join(' · ') + '<br>Jumlah ' + esc(fmtNum(rpNum(r.nominal) - potOf(r))) + '</small>' : ''), c: r => rpNum(r.nominal) },
+      { h: 'Nominal', cls: 'num', v: r => '<strong>' + esc(rp(rpNum(r.nominal))) + '</strong>' + potInfo(r), c: r => rpNum(r.nominal) },
+      { h: 'Dibayarkan', cls: 'num', hide: 1, v: r => esc(fmtNum(bayarOf(r))), c: r => bayarOf(r) },
       { h: 'PPN', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.ppn))), c: r => rpNum(r.ppn) },
       { h: 'PPH', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.pph))), c: r => rpNum(r.pph) },
       { h: 'Pot. Lain', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.pot_lain))), c: r => rpNum(r.pot_lain) }],
@@ -1544,7 +1578,11 @@
       { h: 'Supplier Hutang', v: r => esc(lbl.pihak(r.supplier)), c: r => lbl.pihak(r.supplier) },
       { h: 'No. Nota', v: r => esc(r.no_nota || '-'), c: r => r.no_nota },
       { h: 'Jatuh Tempo', cls: 'dt', v: r => esc(r.jatuh_tempo ? fmtShort(r.jatuh_tempo) : '-'), c: r => r.jatuh_tempo },
-      { h: 'Nominal', cls: 'num', v: r => esc(rp(rpNum(r.nominal))), c: r => rpNum(r.nominal) },
+      { h: 'Nominal', cls: 'num', v: r => esc(rp(rpNum(r.nominal))) + potInfo(r), c: r => rpNum(r.nominal) },
+      { h: 'PPN', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.ppn))), c: r => rpNum(r.ppn) },
+      { h: 'PPh', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.pph))), c: r => rpNum(r.pph) },
+      { h: 'Pot. Lain', cls: 'num', hide: 1, v: r => esc(fmtNum(rpNum(r.pot_lain))), c: r => rpNum(r.pot_lain) },
+      { h: 'Dibayarkan', cls: 'num', hide: 1, v: r => esc(fmtNum(bayarOf(r))), c: r => bayarOf(r) },
       { h: 'Terbayar', cls: 'num', v: r => esc(rp(rpNum(r.terbayar))), c: r => rpNum(r.terbayar) },
       { h: 'Sisa', cls: 'num', v: r => '<strong>' + esc(rp(sisaOf(r))) + '</strong>', c: r => sisaOf(r) },
       { h: 'Status', cls: 'st', v: statusBadge, c: r => r.status },
